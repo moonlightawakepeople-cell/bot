@@ -1,445 +1,483 @@
 /**
- * Moonlight Messenger Bot — Moteur Webhook Autonome 24h/24
- * Compatible Render.com (Gratuit sans carte bancaire) — Node.js 18+
+ * MOONLIGHT MESSENGER BOT — WEBHOOK SERVER (Node.js 18+ / Express)
+ * Syncs live with Firestore (project: bard-frontend)
+ * Handles:
+ *  - GET /webhook/meta (Meta Webhook Verification)
+ *  - POST /webhook/meta (Feed Comments -> 1st DM, Quick Replies, Deliveries, Echoes)
+ *  - Automatic VIP / Payment Screenshot / Urgent Question detection -> "À répondre" tab
  */
+
 const express = require('express');
 const app = express();
 app.use(express.json());
 
 const PORT = process.env.PORT || 3000;
-const FIREBASE_PROJECT_ID = 'moonlight-messenger-bot';
-const BAKED_GLOBAL = {
-  "webhookUrl": "https://moonlight-webhook.onrender.com/webhook/meta",
-  "geminiApiKey": "",
-  "cloudinaryCloudName": "xdlf97dlq",
-  "cloudinaryUploadPreset": "moonlight_preset",
-  "humanHandover": true,
-  "typingDelay": "2.5",
-  "scheduleMode": "24_7",
-  "scheduleStart": "18:00",
-  "scheduleEnd": "08:00"
-};
-const BAKED_PAGES = {
-  "716369475129775": {
-    "name": "Moonlight Montorium Akademy",
-    "pageId": "716369475129775",
-    "active": true,
-    "accessToken": "",
-    "verifyToken": "moonlight_verify_p_test",
-    "activeEventId": "ev_1",
-    "events": [
-      {
-        "id": "ev_1",
-        "title": "Événement Principal — Lancement",
-        "mainInstruction": "Tu es l'assistant officiel de Moonlight Montorium Akademy.\nRÈGLES STRICTES :\n1. Réponds UNIQUEMENT aux demandes concernant notre événement prochain (détails, programme, tarif, inscription) et aux demandes de numéro de paiement Mobile Money.\n2. Si un abonné pose une question personnelle ou hors sujet qui n'a rien à voir avec l'événement, renvoie uniquement le code exact : IGNORER (laisse le message non lu pour l'équipe humaine).\n3. Style d'écriture : Malgache naturel et chaleureux avec les termes techniques/clés gardés en français (ex: \"Salama {prenom} ! Ito ny antsipiriany momba ny événement...\").\n4. Paiement Mobile Money :\n- MVola : 034 00 000 00 (Anarana : Rakoto Jean)\n- Orange Money : 032 00 000 00 (Anarana : Rakoto Jean)\nRehefa vita ny transfert dia alefaso eto ny capture d'écran na ny référence azafady.",
-        "instructionMedia": [],
-        "ocrPayment": true,
-        "voiceNote": true,
-        "commentToDm": {
-          "enabled": true,
-          "keywords": "INFO, HIDITRA, ANTIPIRATY, VIP",
-          "publicReply": "Salama {prenom} ! Jereo ny MP-nao fa efa nalefako any ny antsipiriany 🙏",
-          "privateIntro": "Salama {prenom} ! Misaotra naneho hevitra. Ito avy hatrany ny fanazavana feno momba ny événement :"
-        },
-        "sequences": [
-          {
-            "id": "seq_1",
-            "name": "Séquence 1 : Infos complètes Événement",
-            "triggers": "info, antsipiriany, programme, détail, oviana, aiza, événement",
-            "markAsInformed": true,
-            "requireReplyContext": false,
-            "blocks": [
-              {
-                "id": "blk_1",
-                "type": "text",
-                "text": "Salama {prenom} ! Tongasoa eto amin'ny pejy. Ito ny vidéo sy ny sary manazava ny fandaharam-potoana rehetra :",
-                "urls": []
-              },
-              {
-                "id": "blk_2",
-                "type": "video",
-                "text": "Vidéo de présentation officielle",
-                "urls": [
-                  "https://placehold.co/640x360/121216/f59e0b?text=VIDEO+PRESENTATION+EVENEMENT"
-                ]
-              },
-              {
-                "id": "blk_3",
-                "type": "image",
-                "text": "Affiche programme & tarifs",
-                "urls": [
-                  "https://placehold.co/600x600/121216/fbbf24?text=AFFICHE+1+PROGRAMME",
-                  "https://placehold.co/600x600/121216/34d399?text=AFFICHE+2+TARIFS+VIP"
-                ]
-              },
-              {
-                "id": "blk_4",
-                "type": "text",
-                "text": "Raha vonona hisoratra anarana ianao {prenom}, soraty fotsiny hoe « HANDOA VOLA » dia alefako ny laharana Mobile Money.",
-                "urls": []
-              }
-            ]
-          },
-          {
-            "id": "seq_2",
-            "name": "Séquence 2 : Numéro de Paiement Mobile Money",
-            "triggers": "handoa vola, paiement, numéro, mvola, orange money, sarany, tarif, inscrire",
-            "markAsInformed": false,
-            "requireReplyContext": false,
-            "blocks": [
-              {
-                "id": "blk_p1",
-                "type": "text",
-                "text": "Ito ny laharana handoavana ny saram-pisoratana anarana {prenom} :\n\n📱 MVola : 034 00 000 00\n📱 Orange Money : 032 00 000 00\n👤 Anarana : RAKOTO Jean\n\nAlefaso eto ny capture d'écran rehefa vita ny fandefasana mba hanamarinana ny toeranao.",
-                "urls": []
-              }
-            ]
-          }
-        ],
-        "quickReplies": [
-          "Haka ny antsipiriany",
-          "Handoa vola",
-          "Fanontaniana hafa"
-        ],
-        "antiDuplicate": {
-          "enabled": true,
-          "message": "Salama {prenom} ! Efa nalefako teto ambony ny antsipiriany rehetra momba ny événement 😊 Azonao jerena eto ambony ihany, ary raha hisoratra anarana dia tsindrio ny « Handoa vola ».",
-          "informedUsers": [
-            "user_demo_99"
-          ]
-        },
-        "softFollowup": {
-          "enabled": true,
-          "delayHours": "12",
-          "message": "Salama {prenom} ! Mbola misy toerana vitsivitsy sisa ho an'ny événement. Misy fanontaniana ve sa alefako ny laharana fisoratana anarana ?"
-        }
-      }
-    ]
-  },
-  "824220441101631": {
-    "name": "Moonlight Transcendance",
-    "pageId": "824220441101631",
-    "active": false,
-    "accessToken": "",
-    "verifyToken": "moonlight_verify_p_main",
-    "activeEventId": "ev_1",
-    "events": [
-      {
-        "id": "ev_1",
-        "title": "Événement Principal — Lancement",
-        "mainInstruction": "Tu es l'assistant officiel de Moonlight Transcendance.\nRÈGLES STRICTES :\n1. Réponds UNIQUEMENT aux demandes concernant notre événement prochain (détails, programme, tarif, inscription) et aux demandes de numéro de paiement Mobile Money.\n2. Si un abonné pose une question personnelle ou hors sujet qui n'a rien à voir avec l'événement, renvoie uniquement le code exact : IGNORER (laisse le message non lu pour l'équipe humaine).\n3. Style d'écriture : Malgache naturel et chaleureux avec les termes techniques/clés gardés en français (ex: \"Salama {prenom} ! Ito ny antsipiriany momba ny événement...\").\n4. Paiement Mobile Money :\n- MVola : 034 00 000 00 (Anarana : Rakoto Jean)\n- Orange Money : 032 00 000 00 (Anarana : Rakoto Jean)\nRehefa vita ny transfert dia alefaso eto ny capture d'écran na ny référence azafady.",
-        "instructionMedia": [],
-        "ocrPayment": true,
-        "voiceNote": true,
-        "commentToDm": {
-          "enabled": true,
-          "keywords": "INFO, HIDITRA, ANTIPIRATY, VIP",
-          "publicReply": "Salama {prenom} ! Jereo ny MP-nao fa efa nalefako any ny antsipiriany 🙏",
-          "privateIntro": "Salama {prenom} ! Misaotra naneho hevitra. Ito avy hatrany ny fanazavana feno momba ny événement :"
-        },
-        "sequences": [
-          {
-            "id": "seq_1",
-            "name": "Séquence 1 : Infos complètes Événement",
-            "triggers": "info, antsipiriany, programme, détail, oviana, aiza, événement",
-            "markAsInformed": true,
-            "requireReplyContext": false,
-            "blocks": [
-              {
-                "id": "blk_1",
-                "type": "text",
-                "text": "Salama {prenom} ! Tongasoa eto amin'ny pejy. Ito ny vidéo sy ny sary manazava ny fandaharam-potoana rehetra :",
-                "urls": []
-              },
-              {
-                "id": "blk_2",
-                "type": "video",
-                "text": "Vidéo de présentation officielle",
-                "urls": [
-                  "https://placehold.co/640x360/121216/f59e0b?text=VIDEO+PRESENTATION+EVENEMENT"
-                ]
-              },
-              {
-                "id": "blk_3",
-                "type": "image",
-                "text": "Affiche programme & tarifs",
-                "urls": [
-                  "https://placehold.co/600x600/121216/fbbf24?text=AFFICHE+1+PROGRAMME",
-                  "https://placehold.co/600x600/121216/34d399?text=AFFICHE+2+TARIFS+VIP"
-                ]
-              },
-              {
-                "id": "blk_4",
-                "type": "text",
-                "text": "Raha vonona hisoratra anarana ianao {prenom}, soraty fotsiny hoe « HANDOA VOLA » dia alefako ny laharana Mobile Money.",
-                "urls": []
-              }
-            ]
-          },
-          {
-            "id": "seq_2",
-            "name": "Séquence 2 : Numéro de Paiement Mobile Money",
-            "triggers": "handoa vola, paiement, numéro, mvola, orange money, sarany, tarif, inscrire",
-            "markAsInformed": false,
-            "requireReplyContext": false,
-            "blocks": [
-              {
-                "id": "blk_p1",
-                "type": "text",
-                "text": "Ito ny laharana handoavana ny saram-pisoratana anarana {prenom} :\n\n📱 MVola : 034 00 000 00\n📱 Orange Money : 032 00 000 00\n👤 Anarana : RAKOTO Jean\n\nAlefaso eto ny capture d'écran rehefa vita ny fandefasana mba hanamarinana ny toeranao.",
-                "urls": []
-              }
-            ]
-          }
-        ],
-        "quickReplies": [
-          "Haka ny antsipiriany",
-          "Handoa vola",
-          "Fanontaniana hafa"
-        ],
-        "antiDuplicate": {
-          "enabled": true,
-          "message": "Salama {prenom} ! Efa nalefako teto ambony ny antsipiriany rehetra momba ny événement 😊 Azonao jerena eto ambony ihany, ary raha hisoratra anarana dia tsindrio ny « Handoa vola ».",
-          "informedUsers": [
-            "user_demo_99"
-          ]
-        },
-        "softFollowup": {
-          "enabled": true,
-          "delayHours": "12",
-          "message": "Salama {prenom} ! Mbola misy toerana vitsivitsy sisa ho an'ny événement. Misy fanontaniana ve sa alefako ny laharana fisoratana anarana ?"
-        }
-      }
-    ]
-  }
-};
-const informedMemory = new Set();
+const GRAPH_API = 'https://graph.facebook.com/v21.0';
+const FIRESTORE_PROJECT = 'bard-frontend';
+const APP_ID = 'c_2d4121b09f2d69d1_moonlight-messenger-bot.jsx-83';
+const OWNER_UID = '18059621035810885284';
 
-function parseFirestoreValue(val) {
+// Fallback config baked at download time (overridden in real-time by Firestore)
+const FALLBACK_CONFIG = {
+  "verifyToken": "moonlight_verify_p_test",
+  "pages": [
+    {
+      "id": "716369475129775",
+      "name": "Moonlight Montorium Académie",
+      "active": true,
+      "pageAccessToken": "EAAOVcUtfjYIBTFNiSHZAj7QAeMdcfC21faThVX7JCR4vPN7tnaYKCdZBG4Q6Gxex6LtYGdl7sNv7tp7voQOnxNTelxuG2z3FGVOTgsPqSsFC3xIIeqH5LgPH4CiNFTssXAi8697wpPfsR9uQmMQZCLlJwT6XZClYWA8qdy93woVrQKXZAy8pLIOUoSPPYuoSlwapfXIZCX0uOoZAZBUL1qUpfgZDZD"
+    },
+    {
+      "id": "824238644100303",
+      "name": "Moonlight Transcendence",
+      "active": false,
+      "pageAccessToken": ""
+    }
+  ],
+  "keywords": [
+    "MONEY",
+    "MONE",
+    "MONEYFEST",
+    "VOLA"
+  ],
+  "publicCommentReply": "Namasté {prenom} 🙏 ! Nandefasako message ianao fa jereo vetivety anie mba hahazoanao ny détails rehetra.",
+  "firstPrivateMessage": "Namasté {prenom} 🙏\nMiarahaba anao ary Misaotra anao sahady nanao ny dingana voalohany hifandray amiko eto @MP momba ny MONEYFEST. \n\n🌃 2 soirées immersives pour calibrer ta Fréquence de Vibration sur l'Abondance 💰 💰 💰 \n\n🔴 Live Manifestation Matanjaka indrindra sy Fampianarana HAUT NIVEAU momba ny Vola sy Manifestation hiarahana farany @ity taona ity. \n\nFandaharam-potoana : \n\n🗓️ 23 Décembre 19h30 : Fianarana ÉNERGIE DE L'ARGENT, LOIS DE L'ABONDANCE, ary indrindra MANIFESTATION QUANTIQUE. \n\n🗓️ 24 Décembre 20h30 : Pratique guidée - SOIN VIBRATOIRE MULTIDIMENSIONNEL \nManifestation Spéciale VOLA sy ABONDANCE no atao eto.\n\n🔴 Voafetra ny toerana ! \n\nN.B : Raha mbola tsy naharaka ilay Atelier DÉBLOCAGE Ara-bola koa ianao dia mbola afaka mahazo accès miaraka @MONEYFEST. \n\nJereo ilay vidéo fohy sy sary alefako etsy ambany hahafantaranao ny dingana arahana",
+  "quickReplyLabel": "📩 Recevoir la vidéo & infos",
+  "blocks": [
+    {
+      "id": "blk_vid_1797248913980",
+      "type": "video",
+      "label": "Vidéo de présentation",
+      "url": "",
+      "text": ""
+    },
+    {
+      "id": "blk_img1_1797248913980",
+      "type": "image",
+      "label": "Image 1 (Programme)",
+      "url": "",
+      "text": ""
+    },
+    {
+      "id": "blk_img2_1797248913980",
+      "type": "image",
+      "label": "Image 2 (Tarifs & Inscription)",
+      "url": "",
+      "text": ""
+    },
+    {
+      "id": "blk_txt_1797248913980",
+      "type": "text",
+      "label": "Petit texte final",
+      "url": "",
+      "text": "Araho hatramin'ny farany ilay vidéo dia hilazao ahy ny Option izay mety aminao. \n\nAnatin'ny sary indray ny numéro hanaovana paiement ka aza adino ny mandefa capture d'écran na référence rehefa avy manao paiement ianao. \n\nAza misalasala raha manana Question ianao. \n\nMirary soa dia Tongasoa eto amin'ny MONEYFEST 💰💰💰 🧲"
+    }
+  ],
+  "humanTakeover": true,
+  "antiRedundancy": true
+};
+
+// In-memory state for rapid anti-redundancy & human takeover checks
+const deliveredUsers = new Set();
+const pausedForHumanUsers = new Set();
+const awaitingPackUsers = new Set();
+
+// ============================================================================
+// FIRESTORE REST HELPERS (NO EXTRA SDK DEPENDENCIES NEEDED)
+// ============================================================================
+function fromFirestoreValue(val) {
   if (!val || typeof val !== 'object') return null;
   if ('stringValue' in val) return val.stringValue;
   if ('booleanValue' in val) return val.booleanValue;
   if ('integerValue' in val) return Number(val.integerValue);
   if ('doubleValue' in val) return Number(val.doubleValue);
-  if ('nullValue' in val) return null;
   if ('arrayValue' in val) {
-    return (val.arrayValue.values || []).map(parseFirestoreValue);
+    return (val.arrayValue.values || []).map(fromFirestoreValue);
   }
   if ('mapValue' in val) {
-    const out = {};
+    const obj = {};
     const fields = val.mapValue.fields || {};
-    for (const k of Object.keys(fields)) out[k] = parseFirestoreValue(fields[k]);
-    return out;
+    for (const [k, v] of Object.entries(fields)) {
+      obj[k] = fromFirestoreValue(v);
+    }
+    return obj;
   }
   return null;
 }
 
-async function getLivePageConfig(pageId) {
-  const fallback = BAKED_PAGES[pageId] || Object.values(BAKED_PAGES)[0] || null;
+function toFirestoreValue(val) {
+  if (val === null || val === undefined) return { nullValue: null };
+  if (typeof val === 'string') return { stringValue: val };
+  if (typeof val === 'boolean') return { booleanValue: val };
+  if (typeof val === 'number') {
+    return Number.isInteger(val) ? { integerValue: String(val) } : { doubleValue: val };
+  }
+  if (Array.isArray(val)) {
+    return { arrayValue: { values: val.map(toFirestoreValue) } };
+  }
+  if (typeof val === 'object') {
+    const fields = {};
+    for (const [k, v] of Object.entries(val)) {
+      fields[k] = toFirestoreValue(v);
+    }
+    return { mapValue: { fields } };
+  }
+  return { stringValue: String(val) };
+}
+
+async function fetchLiveConfig() {
   try {
-    const url = 'https://firestore.googleapis.com/v1/projects/' + FIREBASE_PROJECT_ID + '/databases/(default)/documents/pages/' + encodeURIComponent(pageId);
+    const url = `https://firestore.googleapis.com/v1/projects/${FIRESTORE_PROJECT}/databases/(default)/documents/artifacts/${APP_ID}/public/data/bot_configs/main`;
     const res = await fetch(url);
-    if (!res.ok) return { page: fallback, global: BAKED_GLOBAL };
-    const docData = await res.json();
-    if (!docData.fields) return { page: fallback, global: BAKED_GLOBAL };
-    const parsed = parseFirestoreValue({ mapValue: { fields: docData.fields } });
-    return {
-      page: { ...(fallback || {}), ...parsed },
-      global: { ...BAKED_GLOBAL, ...(parsed.global || {}) }
-    };
-  } catch (_) {
-    return { page: fallback, global: BAKED_GLOBAL };
+    if (!res.ok) {
+      console.log('[Firestore] Using fallback config (status:', res.status, ')');
+      return FALLBACK_CONFIG;
+    }
+    const json = await res.json();
+    if (!json.fields) return FALLBACK_CONFIG;
+    const parsed = fromFirestoreValue({ mapValue: { fields: json.fields } });
+    return { ...FALLBACK_CONFIG, ...parsed };
+  } catch (err) {
+    console.error('[Firestore] Read error, using fallback:', err.message);
+    return FALLBACK_CONFIG;
   }
 }
 
-function sleep(ms) {
-  return new Promise(resolve => setTimeout(resolve, ms));
-}
-
-async function getSenderFirstName(pageToken, senderId) {
+async function createPriorityLead(leadData) {
   try {
-    const res = await fetch('https://graph.facebook.com/v21.0/' + encodeURIComponent(senderId) + '?fields=first_name&access_token=' + encodeURIComponent(pageToken));
-    const data = await res.json();
-    return data.first_name || 'namana';
-  } catch (_) {
-    return 'namana';
-  }
-}
-
-async function sendTyping(pageToken, recipientId) {
-  try {
-    await fetch('https://graph.facebook.com/v21.0/me/messages?access_token=' + encodeURIComponent(pageToken), {
+    const url = `https://firestore.googleapis.com/v1/projects/${FIRESTORE_PROJECT}/databases/(default)/documents/artifacts/${APP_ID}/public/data/priority_leads`;
+    const fields = {};
+    for (const [k, v] of Object.entries(leadData)) {
+      fields[k] = toFirestoreValue(v);
+    }
+    const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ recipient: { id: recipientId }, sender_action: 'typing_on' })
+      body: JSON.stringify({ fields })
     });
-  } catch (_) {}
+    console.log('[Priority Lead] Saved to Firestore:', leadData.subscriberName, '| Category:', leadData.category, '| HTTP:', res.status);
+  } catch (err) {
+    console.error('[Priority Lead] Failed to write to Firestore:', err.message);
+  }
 }
 
-async function sendMessengerPayload(pageToken, recipientObj, messageObj) {
-  if (!pageToken) return;
-  await fetch('https://graph.facebook.com/v21.0/me/messages?access_token=' + encodeURIComponent(pageToken), {
+// ============================================================================
+// META GRAPH API HELPERS
+// ============================================================================
+async function getUserFirstName(userId, pageToken) {
+  try {
+    const res = await fetch(`${GRAPH_API}/${userId}?fields=first_name,name&access_token=${encodeURIComponent(pageToken)}`);
+    const data = await res.json();
+    return {
+      firstName: data.first_name || 'Ami(e)',
+      fullName: data.name || data.first_name || `Abonné ${userId.slice(-4)}`
+    };
+  } catch {
+    return { firstName: 'Ami(e)', fullName: `Abonné ${userId.slice(-4)}` };
+  }
+}
+
+async function replyToComment(commentId, text, pageToken) {
+  const url = `${GRAPH_API}/${commentId}/comments?access_token=${encodeURIComponent(pageToken)}`;
+  const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ recipient: recipientObj, message: messageObj })
+    body: JSON.stringify({ message: text })
   });
+  const data = await res.json();
+  console.log('[Meta Comment Reply]', commentId, '->', JSON.stringify(data));
 }
 
-function buildQuickReplies(ev) {
-  const list = (ev && Array.isArray(ev.quickReplies) ? ev.quickReplies : []).map(x => String(x || '').trim()).filter(Boolean).slice(0, 3);
-  if (!list.length) return undefined;
-  return list.map(label => ({ content_type: 'text', title: label.slice(0, 20), payload: label }));
-}
-
-async function sendSequenceBlocks(pageToken, recipientObj, seq, firstName, quickReplies) {
-  const blocks = Array.isArray(seq.blocks) ? seq.blocks : [];
-  for (let i = 0; i < blocks.length; i++) {
-    const blk = blocks[i];
-    const isLast = i === blocks.length - 1;
-    if (blk.type === 'text' && blk.text) {
-      const txt = blk.text.replace(/\{prenom\}/gi, firstName);
-      const msg = { text: txt };
-      if (isLast && quickReplies) msg.quick_replies = quickReplies;
-      await sendMessengerPayload(pageToken, recipientObj, msg);
-    } else if ((blk.type === 'image' || blk.type === 'video') && Array.isArray(blk.urls)) {
-      const validUrls = blk.urls.map(u => String(u || '').trim()).filter(u => u.startsWith('http'));
-      for (let u = 0; u < validUrls.length; u++) {
-        const msg = {
-          attachment: {
-            type: blk.type,
-            payload: { url: validUrls[u], is_reusable: true }
-          }
-        };
-        if (isLast && u === validUrls.length - 1 && quickReplies) msg.quick_replies = quickReplies;
-        await sendMessengerPayload(pageToken, recipientObj, msg);
-      }
+async function sendPrivateReplyToComment(commentId, text, quickReplyLabel, pageToken) {
+  const url = `${GRAPH_API}/me/messages?access_token=${encodeURIComponent(pageToken)}`;
+  const payload = {
+    recipient: { comment_id: commentId },
+    message: {
+      text,
+      quick_replies: [
+        {
+          content_type: 'text',
+          title: (quickReplyLabel || '📩 Recevoir les infos').slice(0, 20),
+          payload: 'TRIGGER_FULL_SEQUENCE'
+        }
+      ]
     }
-  }
+  };
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json();
+  console.log('[Meta 1st DM via Comment]', commentId, '->', JSON.stringify(data));
+  return data;
 }
 
-async function askGemini(apiKey, promptText) {
-  const models = ['gemini-3.5-flash-lite', 'gemini-3-flash-preview', 'gemini-2.5-flash'];
-  for (const model of models) {
-    try {
-      const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + encodeURIComponent(apiKey), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contents: [{ parts: [{ text: promptText }] }] })
-      });
-      const data = await res.json();
-      const txt = (data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text) || '';
-      if (txt.trim()) return txt.trim();
-    } catch (_) {}
-  }
-  return '';
+async function sendDirectMessage(psid, messageObj, pageToken) {
+  const url = `${GRAPH_API}/me/messages?access_token=${encodeURIComponent(pageToken)}`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      recipient: { id: psid },
+      messaging_type: 'RESPONSE',
+      message: messageObj
+    })
+  });
+  const data = await res.json();
+  console.log('[Meta DM Sent]', psid, '->', JSON.stringify(data));
+  return data;
 }
 
+async function sendFullMediaSequence(psid, config, pageToken) {
+  const blocks = Array.isArray(config.blocks) ? config.blocks : [];
+  console.log(`[Sequence] Sending ${blocks.length} blocks to ${psid}...`);
+
+  for (const block of blocks) {
+    if (block.type === 'video' && block.url) {
+      await sendDirectMessage(
+        psid,
+        {
+          attachment: {
+            type: 'video',
+            payload: { url: block.url, is_reusable: true }
+          }
+        },
+        pageToken
+      );
+    } else if (block.type === 'image' && block.url) {
+      await sendDirectMessage(
+        psid,
+        {
+          attachment: {
+            type: 'image',
+            payload: { url: block.url, is_reusable: true }
+          }
+        },
+        pageToken
+      );
+    } else if (block.type === 'text' && block.text) {
+      await sendDirectMessage(psid, { text: block.text }, pageToken);
+    }
+    await new Promise((r) => setTimeout(r, 900));
+  }
+
+  deliveredUsers.add(psid);
+  awaitingPackUsers.delete(psid);
+  console.log(`[Sequence] Completed for ${psid}`);
+}
+
+// ============================================================================
+// PRIORITY / VIP LEAD DETECTOR (SCREENSHOTS, PAYMENTS, CONFIRMATIONS, URGENT)
+// ============================================================================
+function detectPriorityCategory(text, attachments) {
+  const hasImage = Array.isArray(attachments) && attachments.some((a) => a.type === 'image');
+  const norm = (text || '').toLowerCase();
+
+  const paymentWords = ['capture', 'paiement', 'paye', 'payé', 'mvola', 'orange money', 'airtel', 'transfert', 'recu', 'reçu', 'preuve', 'bordereau'];
+  const confirmWords = ['inscrit', 'inscription', 'confirmation', 'confirme', 'confirmé', 'valide', 'validé', 'c est fait', "c'est fait", 'envoye', 'envoyé'];
+  const urgentWords = ['urgent', 'question', 'aide', 'comment', 'combien', 'prix', 'tarif', 'adresse', 'lieu', 'date', 'heure', 'place', 'telephone', 'téléphone', 'appeler'];
+
+  if (hasImage || paymentWords.some((w) => norm.includes(w))) {
+    return {
+      category: 'Captures & Paiements',
+      preview: hasImage ? `📸 Capture d'écran envoyée ${text ? ': ' + text : ''}` : text
+    };
+  }
+  if (confirmWords.some((w) => norm.includes(w))) {
+    return {
+      category: "Confirmations d'inscription",
+      preview: text
+    };
+  }
+  if (urgentWords.some((w) => norm.includes(w)) || norm.includes('?')) {
+    return {
+      category: 'Questions urgentes',
+      preview: text
+    };
+  }
+  return null;
+}
+
+// ============================================================================
+// ROUTES
+// ============================================================================
 app.get('/', (req, res) => {
-  res.status(200).send('Moonlight Messenger Bot Webhook is RUNNING ✓');
+  res.status(200).send('Moonlight Messenger Bot Webhook is LIVE and Ready.');
 });
 
-// Vérification Webhook Meta (GET)
-app.get('/webhook/meta', (req, res) => {
+// 1. Meta Webhook Verification
+app.get('/webhook/meta', async (req, res) => {
   const mode = req.query['hub.mode'];
   const token = req.query['hub.verify_token'];
   const challenge = req.query['hub.challenge'];
-  const knownTokens = Object.values(BAKED_PAGES).map(p => p.verifyToken).filter(Boolean);
-  if (mode === 'subscribe' && token && (knownTokens.includes(token) || token.startsWith('moonlight_verify_'))) {
+
+  const config = await fetchLiveConfig();
+  console.log('[Webhook GET Verification] mode:', mode, '| token:', token);
+
+  if (mode === 'subscribe' && token === config.verifyToken) {
+    console.log('[Webhook GET] Verification SUCCEEDED!');
     return res.status(200).send(challenge);
   }
+  console.warn('[Webhook GET] Verification FAILED. Expected:', config.verifyToken);
   return res.sendStatus(403);
 });
 
-// Réception des messages et commentaires Meta (POST)
+// 2. Meta Webhook Event Receiver
 app.post('/webhook/meta', async (req, res) => {
   const body = req.body;
-  if (body.object !== 'page') return res.sendStatus(404);
+  console.log('[Webhook POST Received]', JSON.stringify(body));
+
+  if (body.object !== 'page') {
+    return res.sendStatus(404);
+  }
+
+  // Acknowledge immediately to prevent Meta retries
   res.status(200).send('EVENT_RECEIVED');
+
+  const config = await fetchLiveConfig();
+  const keywords = (config.keywords || []).map((k) => k.trim().toLowerCase()).filter(Boolean);
 
   for (const entry of body.entry || []) {
     const pageId = entry.id;
-    const { page, global } = await getLivePageConfig(pageId);
-    if (!page || !page.active) continue;
-    const accessToken = process.env.PAGE_ACCESS_TOKEN || page.accessToken;
-    const geminiKey = process.env.GEMINI_API_KEY || global.geminiApiKey;
-    const events = Array.isArray(page.events) ? page.events : [];
-    const ev = events.find(e => e.id === page.activeEventId) || events[0];
-    if (!ev || !accessToken) continue;
-    const quickReplies = buildQuickReplies(ev);
+    const pageConfig = (config.pages || []).find((p) => p.id === pageId);
 
-    // 1. Commentaire -> Message Privé
-    for (const change of entry.changes || []) {
-      const val = change.value || {};
-      if (change.field === 'feed' && val.item === 'comment' && val.verb === 'add' && val.comment_id && val.from && val.from.id !== pageId) {
-        const cText = String(val.message || '').toLowerCase();
-        const cCfg = ev.commentToDm || {};
-        if (cCfg.enabled) {
-          const kws = String(cCfg.keywords || '').split(',').map(k => k.trim().toLowerCase()).filter(Boolean);
-          if (!kws.length || kws.some(k => cText.includes(k))) {
-            const firstName = (val.from.name || 'namana').split(' ')[0];
-            if (cCfg.publicReply) {
-              await fetch('https://graph.facebook.com/v21.0/' + encodeURIComponent(val.comment_id) + '/comments?access_token=' + encodeURIComponent(accessToken), {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ message: cCfg.publicReply.replace(/\{prenom\}/gi, firstName) })
-              }).catch(() => {});
-            }
-            const firstSeq = (ev.sequences || [])[0];
-            if (firstSeq) {
-              await sendSequenceBlocks(accessToken, { comment_id: val.comment_id }, firstSeq, firstName, quickReplies);
-            } else if (cCfg.privateIntro) {
-              await sendMessengerPayload(accessToken, { comment_id: val.comment_id }, { text: cCfg.privateIntro.replace(/\{prenom\}/gi, firstName) });
-            }
+    if (!pageConfig || !pageConfig.active) {
+      console.log(`[Page ${pageId}] Ignored (inactive or not configured).`);
+      continue;
+    }
+
+    const pageToken = pageConfig.pageAccessToken;
+    if (!pageToken) {
+      console.warn(`[Page ${pageId}] Missing Page Access Token!`);
+      continue;
+    }
+
+    // ------------------------------------------------------------------------
+    // A. FEED COMMENTS (KEYWORD TRIGGER -> COMMENT REPLY + 1ST DM)
+    // ------------------------------------------------------------------------
+    if (Array.isArray(entry.changes)) {
+      for (const change of entry.changes) {
+        if (change.field === 'feed' && change.value && change.value.item === 'comment' && change.value.verb === 'add') {
+          const val = change.value;
+          const commentId = val.comment_id;
+          const senderId = val.from && val.from.id;
+          const senderName = (val.from && val.from.name) || 'Ami(e)';
+          const firstName = senderName.split(' ')[0];
+          const messageText = (val.message || '').trim();
+
+          // Ignore comments made by the page itself
+          if (senderId === pageId) continue;
+
+          console.log(`[Comment] From ${senderName} (${senderId}): "${messageText}"`);
+
+          const normComment = messageText.toLowerCase();
+          const matched = keywords.some((kw) => normComment.includes(kw));
+
+          if (!matched) {
+            console.log('[Comment] No trigger keyword matched.');
+            continue;
+          }
+
+          if (config.antiRedundancy && senderId && deliveredUsers.has(senderId)) {
+            console.log(`[Anti-Redundancy] User ${senderName} already received full sequence.`);
+            continue;
+          }
+
+          const pubReply = (config.publicCommentReply || '').replace(/\{prenom\}/gi, firstName);
+          const privIntro = (config.firstPrivateMessage || '').replace(/\{prenom\}/gi, firstName);
+
+          if (pubReply) {
+            await replyToComment(commentId, pubReply, pageToken);
+          }
+          const dmRes = await sendPrivateReplyToComment(commentId, privIntro, config.quickReplyLabel, pageToken);
+          if (dmRes && dmRes.recipient_id) {
+            awaitingPackUsers.add(dmRes.recipient_id);
           }
         }
       }
     }
 
-    // 2. Messages privés Messenger
-    for (const event of entry.messaging || []) {
-      const senderId = event.sender && event.sender.id;
-      if (!senderId || senderId === pageId || (event.message && event.message.is_echo)) continue;
-      const userText = (event.message && event.message.text) || (event.postback && event.postback.payload) || '';
-      if (!userText.trim()) continue;
+    // ------------------------------------------------------------------------
+    // B. MESSAGING EVENTS (MESSAGES, QUICK REPLIES, DELIVERIES, ECHOES)
+    // ------------------------------------------------------------------------
+    if (Array.isArray(entry.messaging)) {
+      for (const event of entry.messaging) {
+        const senderId = event.sender && event.sender.id;
+        const recipientId = event.recipient && event.recipient.id;
 
-      const firstName = await getSenderFirstName(accessToken, senderId);
-      await sendTyping(accessToken, senderId);
-      const delayMs = Math.min(Math.max(Number(global.typingDelay || 2) * 1000, 800), 4500);
-      await sleep(delayMs);
-
-      const lower = userText.toLowerCase();
-      const userKey = pageId + ':' + senderId;
-      const isAskingInfos = /info|antsipiriany|programme|détail|événement/.test(lower);
-      if (ev.antiDuplicate && ev.antiDuplicate.enabled && isAskingInfos && informedMemory.has(userKey)) {
-        const reminder = String(ev.antiDuplicate.message || '').replace(/\{prenom\}/gi, firstName);
-        await sendMessengerPayload(accessToken, { id: senderId }, { text: reminder, quick_replies: quickReplies });
-        continue;
-      }
-
-      let matchedSeq = null;
-      for (const seq of ev.sequences || []) {
-        const kws = String(seq.triggers || '').split(',').map(k => k.trim().toLowerCase()).filter(Boolean);
-        if (kws.some(k => lower.includes(k))) {
-          matchedSeq = seq;
-          break;
+        // 1. MESSAGE ECHOES (Admin replied manually -> pause bot + mark delivered)
+        if (event.message && event.message.is_echo) {
+          if (recipientId && config.humanTakeover) {
+            pausedForHumanUsers.add(recipientId);
+            deliveredUsers.add(recipientId);
+            console.log(`[Human Takeover] Manual reply detected for ${recipientId}. Bot paused for this user.`);
+          }
+          continue;
         }
-      }
 
-      if (matchedSeq) {
-        await sendSequenceBlocks(accessToken, { id: senderId }, matchedSeq, firstName, quickReplies);
-        if (matchedSeq.markAsInformed) informedMemory.add(userKey);
-        continue;
-      }
+        // 2. MESSAGE DELIVERIES (1st DM arrived -> deliver Video + 2 Images + Text if PSID unlocked)
+        if (event.delivery && Array.isArray(event.delivery.mids)) {
+          if (senderId && awaitingPackUsers.has(senderId) && !deliveredUsers.has(senderId) && !pausedForHumanUsers.has(senderId)) {
+            console.log(`[Delivery Confirmed] 1st message delivered to ${senderId}. Sending full sequence...`);
+            await sendFullMediaSequence(senderId, config, pageToken);
+          }
+          continue;
+        }
 
-      if (geminiKey) {
-        const prompt = (ev.mainInstruction || '') + '\n\nPrénom de l\'abonné : ' + firstName + '\nMessage reçu : ' + userText;
-        const aiReply = await askGemini(geminiKey, prompt);
-        if (aiReply && aiReply !== 'IGNORER') {
-          await sendMessengerPayload(accessToken, { id: senderId }, { text: aiReply.replace(/\{prenom\}/gi, firstName), quick_replies: quickReplies });
+        // 3. INCOMING USER MESSAGE OR QUICK REPLY POSTBACK
+        if (senderId && (event.message || event.postback)) {
+          const msgText = (event.message && event.message.text) || (event.postback && event.postback.title) || '';
+          const payload = (event.message && event.message.quick_reply && event.message.quick_reply.payload) || (event.postback && event.postback.payload) || '';
+          const attachments = (event.message && event.message.attachments) || [];
+
+          console.log(`[Incoming DM] From ${senderId}: "${msgText}" | payload: "${payload}" | attachments: ${attachments.length}`);
+
+          const profile = await getUserFirstName(senderId, pageToken);
+
+          // Check if message is a screenshot, payment proof, registration confirmation, or urgent question
+          const priorityHit = detectPriorityCategory(msgText, attachments);
+          if (priorityHit) {
+            pausedForHumanUsers.add(senderId);
+            await createPriorityLead({
+              subscriberId: senderId,
+              subscriberName: profile.fullName,
+              pageId: pageId,
+              pageName: pageConfig.name,
+              category: priorityHit.category,
+              messagePreview: priorityHit.preview,
+              status: 'pending',
+              note: '',
+              createdAt: Date.now(),
+              timeLabel: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+            });
+            continue;
+          }
+
+          if (config.humanTakeover && pausedForHumanUsers.has(senderId)) {
+            console.log(`[Human Takeover] Skipping auto-reply for ${profile.fullName}`);
+            continue;
+          }
+
+          const normMsg = msgText.toLowerCase();
+          const isKeywordOrButton =
+            payload === 'TRIGGER_FULL_SEQUENCE' ||
+            awaitingPackUsers.has(senderId) ||
+            keywords.some((kw) => normMsg.includes(kw));
+
+          if (isKeywordOrButton) {
+            if (config.antiRedundancy && deliveredUsers.has(senderId)) {
+              console.log(`[Anti-Redundancy] Already sent full sequence to ${profile.fullName}`);
+              continue;
+            }
+            await sendFullMediaSequence(senderId, config, pageToken);
+          }
         }
       }
     }
   }
 });
 
-app.listen(PORT, () => console.log('Moonlight Webhook actif sur le port ' + PORT));
+app.listen(PORT, () => {
+  console.log(`🌙 Moonlight Messenger Bot Webhook listening on port ${PORT}`);
+});
