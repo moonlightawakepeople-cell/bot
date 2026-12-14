@@ -45,28 +45,19 @@ const FALLBACK_CONFIG = {
       "MONEFEST"
     ],
     "enablePublicCommentReply": true,
-    "publicCommentReply": "Namasté {prenom} 🙏✨ Misy informations nalefako message privé anao fa jereo vetivety ary e.",
-    "firstPrivateMessage": "Namasté {prenom} 🙏\nMiarahaba anao ary Misaotra anao sahady nanao ny dingana voalohany hifandray amiko eto @MP momba ny MONEYFEST. \n\n🌃 2 soirées immersives pour calibrer ta Fréquence de Vibration sur l'Abondance 💰 💰 💰 \n\n🔴 Live Manifestation Matanjaka indrindra sy Fampianarana HAUT NIVEAU momba ny Vola sy Manifestation hiarahana farany @ity taona ity. \n\nFandaharam-potoana : \n\n🗓️ 23 Décembre 19h30 : Fianarana ÉNERGIE DE L'ARGENT, LOIS DE L'ABONDANCE, ary indrindra MANIFESTATION QUANTIQUE. \n\n🗓️ 24 Décembre 20h30 : Pratique guidée - SOIN VIBRATOIRE MULTIDIMENSIONNEL \nManifestation Spéciale VOLA sy ABONDANCE no atao eto.\n\n🔴 Voafetra ny toerana ! \n\nN.B : Raha mbola tsy naharaka ilay Atelier DÉBLOCAGE Ara-bola koa ianao dia mbola afaka mahazo accès miaraka @MONEYFEST. \n\nJereo ilay vidéo fohy sy sary alefako etsy ambany hahafantaranao ny dingana arahana",
+    "publicCommentReply": "Namasté  🙏✨ Misy informations nalefako message privé anao fa jereo vetivety ary e.",
+    "firstPrivateMessage": "Namasté 🙏\nMiarahaba anao ary Misaotra anao sahady nanao ny dingana voalohany hifandray amiko eto @MP momba ny MONEYFEST. \n\n🌃 2 soirées immersives pour calibrer ta Fréquence de Vibration sur l'Abondance 💰 💰 💰 \n\n🔴 Live Manifestation Matanjaka indrindra sy Fampianarana HAUT NIVEAU momba ny Vola sy Manifestation hiarahana farany @ity taona ity. \n\nFandaharam-potoana : \n\n🗓️ 23 Décembre 19h30 : Fianarana ÉNERGIE DE L'ARGENT, LOIS DE L'ABONDANCE, ary indrindra MANIFESTATION QUANTIQUE. \n\n🗓️ 24 Décembre 20h30 : Pratique guidée - SOIN VIBRATOIRE MULTIDIMENSIONNEL \nManifestation Spéciale VOLA sy ABONDANCE no atao eto.\n\n🔴 Voafetra ny toerana ! \n\nN.B : Raha mbola tsy naharaka ilay Atelier DÉBLOCAGE Ara-bola koa ianao dia mbola afaka mahazo accès miaraka @MONEYFEST. \n\nJereo ilay vidéo fohy sy sary alefako etsy ambany hahafantaranao ny dingana arahana",
     "quickReplyLabel": "Recevoir la suite ✨",
-    "antiDuplicateMessage": "Salama {prenom} ! Efa nalefako teto ambony ny antsipiriany rehetra momba ny événement 😊 Azonao jerena ny hafatra farany eto ambony azafady.",
+    "antiDuplicateMessage": "Namasté  ! Efa nalefako teto ambony ny antsipiriany rehetra momba ny événement MONEYFEST. Azonao jerena ny hafatra farany eto ambony azafady.",
     "mainInstruction": "Tu es l'assistant officiel de Moonlight Montorium Académie. Réponds en malgache naturel avec les termes clés en français. Si le message est hors-sujet, renvoie IGNORER.",
     "blocks": [
       {
-        "id": "blk_video_1",
-        "type": "video",
-        "label": "Vidéo de présentation (≤ 25 Mo)",
-        "text": "",
-        "urls": [
-          "blob:https://5rdzkis1jmutm4c3qd9nphaxod1p9pfndftkv543q2sqrjvw32-h1039199418.scf.usercontent.goog/9352dad3-0b53-4c95-b25d-ae91df2f30a1"
-        ]
-      },
-      {
         "id": "blk_img_1",
-        "type": "image",
+        "type": "video",
         "label": "2 Images (Programme & Tarifs)",
         "text": "",
         "urls": [
-          "blob:https://5rdzkis1jmutm4c3qd9nphaxod1p9pfndftkv543q2sqrjvw32-h1039199418.scf.usercontent.goog/3430cbf7-d212-452b-8074-69316022e136"
+          "https://res.cloudinary.com/xdif97dq/video/upload/v1797262472/zqoifoktd2e69snomq9t.mp4"
         ]
       },
       {
@@ -75,14 +66,23 @@ const FALLBACK_CONFIG = {
         "label": "Dernier petit message",
         "text": "Raha vonona hisoratra anarana ianao {prenom}, alefaso eto ny capture d'écran na ny référence Mobile Money rehefa vita ny transfert 🙏",
         "urls": [
-          "blob:https://5rdzkis1jmutm4c3qd9nphaxod1p9pfndftkv543q2sqrjvw32-h1039199418.scf.usercontent.goog/ce26ed20-5576-495d-ab76-0edbfc95a8be"
+          "https://res.cloudinary.com/xdif97dq/image/upload/v1797262444/f8ob4hjpqjqykokoqd6i.jpg"
         ]
       },
       {
         "id": "blk_1797257967092",
+        "type": "image",
+        "label": "Bloc supplémentaire",
+        "text": "",
+        "urls": [
+          "https://res.cloudinary.com/xdif97dq/image/upload/v1797262449/dl1chvx9ulphvu4qpxjv.jpg"
+        ]
+      },
+      {
+        "id": "blk_1797262409477",
         "type": "text",
         "label": "Bloc supplémentaire",
-        "text": "Namasté {prenom} 🙏 efa nalefako aminao ireo ambony ireo daholo ny information rehetra, azonao jerena manomboka any ambony.\n\nAraho hatramin'ny farany ilay vidéo dia hilazao ahy ny Option izay mety aminao. \nAnatin'ny sary indray ny numéro hanaovana paiement ka aza adino ny mandefa capture d'écran na référence rehefa avy manao paiement ianao. \n\nAza misalasala raha manana Question ianao. \nMirary soa dia Tongasoa eto amin'ny MONEYFEST 💰💰💰 🧲",
+        "text": "\nAraho hatramin'ny farany ilay vidéo dia hilazao ahy ny Option izay mety aminao. \nAnatin'ny sary indray ny numéro hanaovana paiement ka aza adino ny mandefa capture d'écran na référence rehefa avy manao paiement ianao. \n\nAza misalasala raha manana Question ianao. \nMirary soa dia Tongasoa eto amin'ny MONEYFEST 💰💰💰 🧲",
         "urls": []
       }
     ]
