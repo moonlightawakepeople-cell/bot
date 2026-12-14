@@ -1,7 +1,7 @@
 {
   "name": "moonlight-messenger-webhook",
-  "version": "2.0.0",
-  "description": "Moonlight Messenger Bot Webhook (Meta Graph API + Firestore Live Sync)",
+  "version": "3.3.0",
+  "description": "Webhook Messenger 24h/24 pour Moonlight Montorium Académie",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
