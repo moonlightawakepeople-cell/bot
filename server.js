@@ -31,7 +31,7 @@ const FALLBACK_CONFIG = {
       "name": "Moonlight Montorium Académie",
       "pageId": "716369475129775",
       "active": true,
-      "accessToken": "EAAOVcUtfjYIBTAaZCkF9EQJ0xftJwlvedJ8tuiqLe7LPCCzFCxQX3jZAwZBwcPejsEDEs07c8lZAmC7deFUB64uULnnRTJOFRxRSQci8De9fqIsMCKVWKreFikRZCJkD4cPvs1G77axDZC9QiSZBNkZClNMqAW5yktWBH0f5tlz88qZA5Yt8CekSxO39jak9RF8MNKPvSP09V5KKb34XXg2mlZCgZDZD"
+      "accessToken": "EAAOVcUtfjYIBTLbkc4SlbIzhPaU9XXtkhxDi2fGqlYZBBmiRAHjqayUZCLpR4RYoLkWHkYZA1NHGjV981EbATvwQ0rgZC4bptlCgNQ1cN6BsZAkwb4cvFnTgAMx4ai1mvSAsZAp1Jq2w9pjZA6eVqPiqU1sEIseAS9K3RRmUKItDoJS2jE8KhkEvZBxD5QqO9ZC6t5B8Br2DkSwYwUFBov4GfOgZDZD"
     },
     {
       "id": "p_transcendence",
@@ -419,6 +419,24 @@ function parseGeminiDecision(rawText) {
   return { action: "ANSWER_DIRECT", reply: cleaned };
 }
 
+function buildFallbackDirectAnswer(text, pdfText, firstName) {
+  const lower = String(text || "").toLowerCase();
+  const cleanPdf = String(pdfText || "").replace(/\s+/g, " ").trim();
+  if (/(fitaovana|matériel|materiel|casque|écouteurs|ecouteurs|cahier|stylo|ilaina|anomana)/.test(lower)) {
+    return "Ny fitaovana ilaina dia kahie (cahier), stylo ary casque na écouteurs mba hihainoana tsara mandritra ireo fivoriana 2 hariva.";
+  }
+  if (/(option|prix|ohatrinona|firy|tarif|acompte|30\s*000|85\s*200|149\s*000|vola)/.test(lower)) {
+    return "Option 1 : 85 200 Ar • Option 2 : 149 000 Ar. Azonao atao ihany koa ny mandefa acompte 30 000 Ar alohan'ny 21 Décembre mba hitazonana ny toerana. Anarana misoratra aminy : Valisoa Tiavina Léonard.";
+  }
+  if (/(daty|ora|horaire|replay|rahoviana|23|24)/.test(lower)) {
+    return "Hatao ny 23 sy 24 Décembre 2026 amin'ny ora eto Madagasikara (hariva), ary misy ny Replay raha misy fotoana tsy tratra.";
+  }
+  if (cleanPdf) {
+    return cleanPdf.slice(0, 420) + (cleanPdf.length > 420 ? "..." : "");
+  }
+  return "Azafady " + firstName + ", lazao mazava tsara ny fanontaniana tianao hapetraka momba ny MONEYFEST.";
+}
+
 async function decideWithGemini({ cfg, eventCfg, text, alreadyInformed, firstName, historyText }) {
   const apiKey = (cfg.geminiApiKey || "").trim();
   const keywords = (eventCfg.keywords || []).map((k) => String(k).trim()).filter(Boolean);
@@ -433,16 +451,23 @@ async function decideWithGemini({ cfg, eventCfg, text, alreadyInformed, firstNam
     if (!alreadyInformed || wantsResend) return { action: "SEND_SEQUENCE", forceResend: wantsResend };
     return { action: "REMIND_ABOVE", reply: (eventCfg.antiDuplicateMessage || "").replace(/\{prenom\}/gi, firstName) };
   }
-  if (!apiKey) return { action: "ESCALATE_SILENT", category: "À répondre", badge: "💬 Message manuel" };
+  const isQuestion = /\?|inona|fitaovana|matériel|materiel|option|prix|ohatrinona|firy|tarif|acompte|daty|ora|horaire|replay|ianarana|manifeste|moneyfest|mvola|airtel|orange|numero|numéro|frais/.test(lower);
+  if (!apiKey) {
+    if (isQuestion) {
+      return { action: "ANSWER_DIRECT", reply: buildFallbackDirectAnswer(text, eventCfg.pdfKnowledgeBase, firstName) };
+    }
+    return { action: "ESCALATE_SILENT", category: "À répondre", badge: "💬 Message manuel" };
+  }
   const pdfSnippet = String(eventCfg.pdfKnowledgeBase || "").slice(0, 15000);
   const prompt = [
-    "Tu es l'assistant Messenger de Moonlight Transcendence. Réponds TOUJOURS directement aux questions couvertes par le PDF (prix Option 1 / Option 2, acompte 30 000 Ar, outils à préparer cahier/stylo/casque ou écouteurs, ce qu'on apprend en général dans MONEYFEST, horaires, replay, Mobile Money et Anarana misoratra aminy : Valisoa Tiavina Léonard).",
+    "Tu es l'assistant Messenger de Moonlight Transcendence. Réponds TOUJOURS directement aux questions couvertes par le PDF ou le prompt (outils/matériel : cahier, stylo, casque ou écouteurs ; prix Option 1 : 85 200 Ar, Option 2 : 149 000 Ar, acompte 30 000 Ar avant le 21 Décembre ; ce qu'on apprend en général dans MONEYFEST ; horaires ; replay ; Mobile Money et Anarana misoratra aminy : Valisoa Tiavina Léonard).",
+    "NE RENVOIE JAMAIS REMIND_ABOVE sur une question précise.",
     "CONSIGNES : " + String(eventCfg.mainInstruction || "").slice(0, 2500),
     "BASE PDF : " + (pdfSnippet || "Aucune"),
     "PRÉNOM : " + firstName + " | SÉQUENCE ENVOYÉE : " + (alreadyInformed ? "OUI" : "NON"),
     "HISTORIQUE :\n" + historyText,
     "MESSAGE : " + JSON.stringify(text),
-    "Réponds UNIQUEMENT en JSON : {\"action\":\"SEND_SEQUENCE|REMIND_ABOVE|ANSWER_DIRECT|ESCALATE_WITH_REPLY|ESCALATE_SILENT\",\"forceResend\":false,\"category\":\"\",\"badge\":\"\",\"reply\":\"\"}"
+    "Réponds UNIQUEMENT en JSON : {\"action\":\"SEND_SEQUENCE|ANSWER_DIRECT|ESCALATE_WITH_REPLY|ESCALATE_SILENT\",\"forceResend\":false,\"category\":\"\",\"badge\":\"\",\"reply\":\"\"}"
   ].join("\n");
   const models = [cfg.geminiModel, "gemini-2.5-flash", "gemini-2.0-flash"].filter(Boolean);
   for (const model of models) {
@@ -452,8 +477,11 @@ async function decideWithGemini({ cfg, eventCfg, text, alreadyInformed, firstNam
       if (data.error) continue;
       const raw = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text;
       const parsed = parseGeminiDecision(raw);
-      if (parsed) return parsed;
+      if (parsed && parsed.action && parsed.action !== "REMIND_ABOVE") return parsed;
     } catch (_) {}
+  }
+  if (isQuestion) {
+    return { action: "ANSWER_DIRECT", reply: buildFallbackDirectAnswer(text, eventCfg.pdfKnowledgeBase, firstName) };
   }
   return { action: "ESCALATE_SILENT", category: "À répondre", badge: "💬 À vérifier" };
 }
@@ -473,7 +501,7 @@ async function evaluateAndRespond({ pageId, senderId, token, combinedText, hasAt
     return "escalated";
   }
   const kwInfo = analyzeKeywordIntent(combinedText, eventCfg.keywords || []);
-  const isEventQuestion = /(option|vidéo|video|fitaovana|matériel|casque|écouteurs|cahier|stylo|mvola|airtel|orange|numero|numéro|frais|replay|daty|ora|horaire|ianarana|manifeste|moneyfest|voafafa|avereno|prix|ohatrinona|firy|tarif|acompte|30\s*000|85\s*200|149\s*000)/i.test(String(combinedText || ""));
+  const isEventQuestion = /(option|vidéo|video|fitaovana|matériel|materiel|casque|écouteurs|ecouteurs|cahier|stylo|mvola|airtel|orange|numero|numéro|frais|replay|daty|ora|horaire|ianarana|manifeste|moneyfest|voafafa|avereno|prix|ohatrinona|firy|tarif|acompte|30\s*000|85\s*200|149\s*000|\?)/i.test(String(combinedText || ""));
   if (cfg.humanTakeover && pausedSubscribers.has(senderId) && !kwInfo.matchedKeyword && !isEventQuestion) {
     return "paused";
   }
@@ -483,8 +511,12 @@ async function evaluateAndRespond({ pageId, senderId, token, combinedText, hasAt
   if (decision.action === "SEND_SEQUENCE") {
     await sendCompleteSequence({ psid: senderId, firstName: profile.firstName, fullName: profile.fullName, eventCfg, pageToken: token, includeFirstMessage: true, cycleKey, forceResend: Boolean(decision.forceResend) });
     return "replied";
-  } else if (decision.action === "REMIND_ABOVE" || decision.action === "ANSWER_DIRECT") {
+  } else if (decision.action === "ANSWER_DIRECT") {
     if (decision.reply) await sendHumanTimedText(senderId, decision.reply, token, "AI-Live");
+    return "replied";
+  } else if (decision.action === "REMIND_ABOVE") {
+    const fallbackAns = buildFallbackDirectAnswer(combinedText, eventCfg.pdfKnowledgeBase, profile.firstName);
+    await sendHumanTimedText(senderId, fallbackAns, token, "AI-Direct-Override");
     return "replied";
   } else {
     if (decision.action === "ESCALATE_WITH_REPLY" && decision.reply) await sendHumanTimedText(senderId, decision.reply, token, "Pending-Reg");
