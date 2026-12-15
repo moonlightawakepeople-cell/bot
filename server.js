@@ -1,6 +1,5 @@
 /**
  * Moonlight Messenger Bot v3.0 — Serveur Webhook Haute Disponibilité
- * Traitement parallèle multi-comptes + File séquentielle par prospect • Fuseau Madagascar (Indian/Antananarivo) • Reprise avec vérification immédiate
  */
 const express = require('express');
 const app = express();
@@ -22,7 +21,7 @@ const FALLBACK_CONFIG = {
   "botEnabled": true,
   "webhookUrl": "https://moonlight-webhook.onrender.com/webhook/meta",
   "verifyToken": "moonlight_verify_p_test",
-  "geminiApiKey": "AQ.Ab8RN6K1NOY5ZncPFUULIjlAl-jpOrAD1p2C7doWmMeMFBXM5A",
+  "geminiApiKey": "AIzaSyBn7QdOoLUbdRdnCD2zd0a_ApqFnecSC5M",
   "geminiModel": "gemini-3.5-flash-lite",
   "humanTakeover": true,
   "antiRedundancy": true,
@@ -169,7 +168,7 @@ const sendingLocks = new Set();
 const echoAttemptedUsers = new Set();
 const pendingCommentReplies = new Map();
 const messageBuffers = new Map();
-const userProcessingChains = new Map(); // Garantit l'ordre par prospect tout en traitant plusieurs comptes en parallèle
+const userProcessingChains = new Map();
 const localHistory = new Map();
 
 let cachedConfig = FALLBACK_CONFIG;
@@ -474,7 +473,7 @@ async function evaluateAndRespond({ pageId, senderId, token, combinedText, hasAt
     return "escalated";
   }
   const kwInfo = analyzeKeywordIntent(combinedText, eventCfg.keywords || []);
-  const isEventQuestion = /(option|vidéo|video|fitaovana|matériel|casque|écouteurs|cahier|stylo|mvola|airtel|orange|numero|numéro|frais|replay|daty|ora|horaire|ianarana|manifeste|moneyfest|voafafa|avereno|prix|ohatrinona|firy|tarif|acompte|30s*000|85s*200|149s*000)/i.test(String(combinedText || ""));
+  const isEventQuestion = /(option|vidéo|video|fitaovana|matériel|casque|écouteurs|cahier|stylo|mvola|airtel|orange|numero|numéro|frais|replay|daty|ora|horaire|ianarana|manifeste|moneyfest|voafafa|avereno|prix|ohatrinona|firy|tarif|acompte|30\s*000|85\s*200|149\s*000)/i.test(String(combinedText || ""));
   if (cfg.humanTakeover && pausedSubscribers.has(senderId) && !kwInfo.matchedKeyword && !isEventQuestion) {
     return "paused";
   }
