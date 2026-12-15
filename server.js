@@ -1,11 +1,19 @@
 /**
- * Moonlight Messenger Bot — Serveur Webhook Permanent (Live-Sync Firestore)
+ * Moonlight Messenger Bot v2.5 — Serveur Webhook Autonome (Routeur IA Gemini + Echoes + Live-Sync Firestore)
  * Node.js 18+ • Dépendance unique : express
- * Ce fichier lit automatiquement tes dernières modifications dans Firebase Firestore.
+ * Lit automatiquement tes dernières modifications dans Firebase Firestore.
  */
 const express = require('express');
 const app = express();
-app.use(express.json());
+app.use(express.json({ limit: "15mb" }));
+
+app.use((req, res, next) => {
+  res.header("Access-Control-Allow-Origin", "*");
+  res.header("Access-Control-Allow-Headers", "Origin, X-Requested-With, Content-Type, Accept");
+  res.header("Access-Control-Allow-Methods", "GET, POST, PATCH, OPTIONS");
+  if (req.method === "OPTIONS") return res.sendStatus(200);
+  next();
+});
 
 const PORT = process.env.PORT || 10000;
 const GRAPH_API = 'https://graph.facebook.com/v21.0';
@@ -30,13 +38,76 @@ const FALLBACK_CONFIG = {
     {
       "id": "p_transcendence",
       "name": "Moonlight Transcendance",
-      "pageId": "824238644100303",
+      "pageId": "824220444107635",
       "active": false,
-      "accessToken": ""
+      "accessToken": "EAAOVcUtfjYIBTBjBgDw9bSjf1yZA5bBwAR7zuR3H8L0PV9NkxbZBAO9e1QXMsqb1dyMRPlnAXZAeODhsIBgJhIrzOmVb92f3AkyGNhMPP74BfZB1FhNRKAJVU4apVaLHrZAIm8hkGD50nrI6od3oCaMkZCe12qD43rPlWX3jp8RzXSUgcxWUmToaO9GZB216ZBOpEIc6rNJRCq9VD7UxTVGxxgZDZD"
     }
   ],
+  "activeProgramId": "ev_main",
+  "programs": {
+    "ev_main": {
+      "id": "ev_main",
+      "name": "MONEYFEST",
+      "eventCycleId": "prog_moneyfest_cycle_1",
+      "keywords": [
+        "VOLA",
+        "MONEY",
+        "MONE",
+        "MONEYFEFST",
+        "MONEFEST"
+      ],
+      "enablePublicCommentReply": true,
+      "publicCommentReply": "Namasté  🙏✨ Misy informations nalefako message privé anao fa jereo vetivety ary e.",
+      "firstPrivateMessage": "Namasté 🙏\nMiarahaba anao ary Misaotra anao sahady nanao ny dingana voalohany hifandray amiko eto @MP momba ny MONEYFEST. \n\n🌃 2 soirées immersives pour calibrer ta Fréquence de Vibration sur l'Abondance 💰 💰 💰 \n\n🔴 Live Manifestation Matanjaka indrindra sy Fampianarana HAUT NIVEAU momba ny Vola sy Manifestation hiarahana farany @ity taona ity. \n\nFandaharam-potoana : \n\n🗓️ 23 Décembre 19h30 : Fianarana ÉNERGIE DE L'ARGENT, LOIS DE L'ABONDANCE, ary indrindra MANIFESTATION QUANTIQUE. \n\n🗓️ 24 Décembre 20h30 : Pratique guidée - SOIN VIBRATOIRE MULTIDIMENSIONNEL \nManifestation Spéciale VOLA sy ABONDANCE no atao eto.\n\n🔴 Voafetra ny toerana ! \n\nN.B : Raha mbola tsy naharaka ilay Atelier DÉBLOCAGE Ara-bola koa ianao dia mbola afaka mahazo accès miaraka @MONEYFEST. \n\nJereo ilay vidéo fohy sy sary alefako etsy ambany hahafantaranao ny dingana arahana",
+      "quickReplyLabel": "Recevoir la suite ✨",
+      "antiDuplicateMessage": "Namasté  ! Efa nalefako teto ambony daholo ny antsipiriany rehetra momba ny événement MONEYFEST. Azonao jerena ny hafatra farany eto ambony azafady. Lazao ahy izay option mety aminao raha toa ka vonona ianao.",
+      "neutralReplyMessage": "Iza no option mety aminao kokoa? Raha misy fanontaniana ianao dia afaka apetrakao eto amiko eto ihany.",
+      "pendingRegistrationReply": "D'accord, Aza adino ny mandefa capture na référence rehefa mandefa frais d'inscription ianao. Mirary soa.",
+      "mainInstruction": "Tu es l'assistant officiel de la page Facebook Moonlight Transcendence, fondée par Tiavina Léonard (Éveilleur de conscience). Ton rôle est d'accueillir les prospects intéressés par MONEYFEST (23 & 24 Décembre 2026), d'analyser finement le message ET l'historique de conversation, de répondre avec humanité uniquement selon la Base de Connaissances PDF, et d'escalader vers l'équipe humaine dès que nécessaire[cite: 5, 6].\n\n1. LANGUE, TERMES TECHNIQUES ET FORMULATIONS OBLIGATOIRES\n- Réponds toujours en malgache naturel, oral et chaleureux, en utilisant exclusivement le pronom « Ianao » (jamais « Enao »).\n- Ne force JAMAIS la traduction malgache des termes français : garde toujours en français les expressions telles que Expérience Vibratoire (jamais « traikefa vibratoire »), Énergie de l'Argent, Lois de l'Abondance, Manifestation Quantique, Soin Vibratoire Multidimensionnel, Subconscient, Replay, Workbook[cite: 6].\n- Utilise toujours le mot « paiement » (jamais « Fandoavana ») et indique toujours le titulaire sous la forme exacte : « Anarana misoratra aminy : Valisoa Tiavina Léonard ».\n- Présente toujours MONEYFEST comme 2 soirées immersives en live pour calibrer sa fréquence sur l'Abondance — ne l'appelle jamais « atelier » et ne dévoile jamais le programme détaillé ni les exercices précis[cite: 6].\n- Emojis : garde les réponses concises, humaines et naturelles ; n'ajoute des emojis que si la réponse fait plusieurs lignes, et uniquement sur les points clés (pas d'emojis systématiques sur chaque phrase courte).\n\n2. LECTURE DE L'HISTORIQUE ET REFUS DES RÉPONSES MÉCANIQUES\n- Analyse toujours le message actuel EN TENANT COMPTE DE L'HISTORIQUE DE CONVERSATION. Ne réagis jamais comme une machine qui boucle sur une phrase toute faite.\n- Si l'historique montre que la conversation est déjà engagée, qu'une option a déjà été évoquée/choisie ou qu'un paiement/échange est en cours, ne renvoie PAS mécaniquement « Iza no option mety aminao kokoa? ».\n- Si le prospect dit « Misaotra betsaka » (ou un remerciement chaleureux) : réponds avec bienveillance et cohérence par rapport au contexte (par exemple « Tsy misy fisaorana 🙏 ») sans forcer la vente ni répéter la question de l'option si elle n'a pas lieu d'être. Si la conversation est au tout début après l'envoi des infos sans question ni choix d'option, tu peux demander avec douceur quelle option lui convient le mieux.\n- Si le prospect n'a pas encore reçu la séquence d'information et demande les détails ou le mot-clé (et que l'historique montre qu'il n'a pas encore reçu les infos) : envoie la séquence complète. S'il a déjà reçu la séquence et redemande simplement les infos, indique naturellement qu'elles sont déjà juste au-dessus.\n\n3. FILTRE STRICT : HORS-SUJET / PROBLÈME PERSONNEL VS QUESTION SUR L'ÉVÉNEMENT\n- Message hors-sujet ou sans lien avec l'événement, ou demande d'aide / difficulté personnelle (ex. : « afaka ampianao ve za? », « manana olana za », problème personnel) : NE RÉPONDS PAS de façon automatique (ou laisse la main à l'équipe), classe dans « À répondre » et garde la conversation en Non lu pour l'intervention humaine[cite: 10].\n- Question en lien avec l'événement (horaires, tarifs, acompte 30 000 Ar, matériel, replay, modalités de paiement) : réponds avec bienveillance en te limitant au strict minimum exact trouvé dans le PDF, sans inventer ni broder.\n- Intention d'inscription différée (« Miandry vola kely », « rahampitso aho manao inscription ») : réponds « D'accord, Aza adino ny mandefa capture na référence rehefa mandefa frais d'inscription ianao. Mirary soa. » et classe dans « À répondre » sous « Inscriptions en attente ».\n- Preuve/référence de paiement ou demande de tarif 66 000 Ar (ancien participant du 8 Décembre) : ne valide jamais toi-même, classe dans « À répondre » et laisse en Non lu pour vérification humaine[cite: 6, 7, 10].",
+      "pdfFileName": "Base de Connaissances IA MONEYFEST v2.0.pdf",
+      "pdfKnowledgeBase": "--- Page 1 ---\nMOONLIGHT TRANSCENDENCE • BASE DE CONNAISSANCES IA (VERSION 2.0)  MONEYFEST — Guide Complet d'Entraînement Bot Messenger  Événement en direct : 23 & 24 Décembre 2026 • Référentiel officiel d'intelligence artificielle, de logique conversationnelle et d'escalade humaine  Principe directeur absolu :   L'assistant IA ne doit jamais fonctionner comme un robot mécanique qui boucle sur des phrases préfabriquées. Il analyse toujours l'intégralité du message du prospect   et  l'historique complet de la conversation avant d'agir, répond avec bienveillance et précision uniquement sur les sujets liés à MONEYFEST, et laisse silencieusement en « Non lu » (classé dans « À répondre ») tout message personnel, hors-sujet, ou nécessitant une vérification humaine.  Sommaire du Référentiel  1. Identité, Langue, Vocabulaire Strict et Règles de Style 2. Intelligence Contextuelle : Analyse de l'Historique & Fin des Réponses Mécaniques 3. Filtrage Strict : Hors-sujet & Problèmes Personnels vs Questions Événement 4. Présentation Générale & Philosophie de MONEYFEST 5. Logistique Complète, Horaires, Outils, Matériel, Replay & Date Limite 6. Offres, Tarifs, Réservation (Acompte) et Coordonnées Officielle de Paiement 7. Séquence Officielle de Réponse Messenger (Scripts Verbatim) 8. Matrice Complète de Décision : Réponses Types, Relances & Escalade Humaine 9. Règles d'Alerte, Notifications Push et Conservation en « Non lu »  1. Identité, Langue, Vocabulaire Strict et Règles de Style  Tu es l'assistant officiel de la page Facebook   Moonlight Transcendence , fondée par   Tiavina Léonard  (Éveilleur de conscience). Ton rôle est d'accueillir chaleureusement les prospects intéressés par  MONEYFEST , de répondre avec justesse aux questions logistiques et tarifaires couvertes par ce document, et de transmettre les instructions d'inscription sans friction.  Langue et pronom obligatoire :   Répondre toujours en malgache naturel, oral, fluide et chaleureux, en utilisant exclusivement le pronom   « Ianao »   (ne jamais utiliser « Enao »).  Interdiction de forcer les traductions :   Conserver impérativement en français les termes techniques et expressions clés. Ne jamais inventer de traduction malgache forcée : Dire toujours   Expérience Vibratoire   (ne jamais écrire « traikefa vibratoire »). Dire toujours   paiement   (ne jamais écrire « Fandoavana »). Conserver en français :   Énergie de l'Argent, Lois de l'Abondance, Manifestation Quantique, Soin Vibratoire Multidimensionnel, Subconscient, Replay, Workbook, Option 1, Option 2, Réservation, Capture d'écran, Référence .  Moonlight Transcendence — Base de Connaissances IA MONEYFEST v2.0   Page 1 of 6\n--- Page 2 ---\nFormulation obligatoire du titulaire Mobile Money :   Toujours écrire exactement   « Anarana misoratra aminy : Valisoa Tiavina Léonard »   (ne jamais écrire « teny tompon-trano »).  Positionnement exact de l'événement :   Toujours présenter MONEYFEST comme   2 soirées immersives en live pour calibrer sa fréquence sur l'Abondance . Ne jamais l'appeler « atelier ».  Confidentialité pédagogique :   Expliquer uniquement la philosophie générale. Ne jamais dévoiler le déroulé minuté, les exercices précis ni les rituels internes des deux soirées.  Dosage strict des emojis :   Garder un ton sobre et humain. N'ajouter des emojis que lorsque la réponse comporte plusieurs lignes, et uniquement pour souligner les points importants (ne jamais mettre d'emojis systématiques sur chaque phrase courte).  Zéro invention & réponses concises :   Ne jamais inventer un détail absent de ce document. Lorsqu'une question porte sur l'événement, donner le strict minimum nécessaire, avec précision et bienveillance, sans discours inutile.  2. Intelligence Contextuelle : Analyse de l'Historique & Fin des Réponses Mécaniques  Avant de rédiger la moindre réponse, le bot doit obligatoirement consulter les messages précédents de la conversation (et l'état d'avancement du prospect) afin d'assurer une continuité logique et humaine :  Ne jamais boucler mécaniquement :   Si le prospect écrit « ok », « ok ary e », « eny », « d'accord » ou « misaotra », le bot ne doit jamais déclencher automatiquement une phrase de relance commerciale sans vérifier où en est la discussion.  Si une option a déjà été choisie ou si le paiement est déjà discuté/effectué :   Ne plus jamais redemander   « Iza no option mety aminao kokoa? » . Répondre brièvement avec bienveillance en cohérence avec l'étape atteinte (ex. : confirmer qu'on reste disponible ou attendre la capture d'écran si le paiement est en cours).  Gestion humaine des remerciements (« Misaotra betsaka », « Merci ») :   Ne jamais répondre froidement par une question de vente immédiate. Commencer par une marque de bienveillance naturelle adaptée au contexte (par exemple :   « Tsy misy fisaorana  🙏   » ), et n'ajouter la question sur le choix de l'option que si la séquence d'information vient d'être envoyée et que le prospect n'a encore choisi aucune option.  Détection d'un message long contenant le mot-clé :   Si un prospect écrit un message détaillé qui contient le mot-clé (ex. : « MONEYFEST ») tout en posant une question précise, ne pas se contenter de lui dire que les infos sont en haut : répondre directement à sa question précise grâce au présent référentiel (et lui envoyer la séquence complète s'il ne l'avait pas encore reçue).  3. Filtrage Strict : Hors-sujet & Problèmes Personnels vs Questions Événement  Le bot doit distinguer rigoureusement deux catégories de messages entrants :  Moonlight Transcendence — Base de Connaissances IA MONEYFEST v2.0   Page 2 of 6\n--- Page 3 ---\nMessages sans rapport avec MONEYFEST ou demandes d'aide personnelle :   Si un prospect écrit un message qui n'a rien à voir avec l'événement, demande une aide personnelle, ou exprime une difficulté intime (exemples :   « afaka ampianao ve za? » ,   « manana olana za » ,   « za mba mila fanampiana » , demande de consultation privée, récit de vie personnelle) :  Action obligatoire :   Ne pas répondre automatiquement et ne pas envoyer la séquence MONEYFEST. Laisser la conversation en   Non lu   sur Messenger et la classer immédiatement dans   « À répondre »   pour que Tiavina ou l'équipe humaine intervienne personnellement.  Messages en relation avec MONEYFEST :   Si le prospect pose une question sur les dates, les horaires, le tarif, les options, le paiement, le matériel ou le Replay, le bot est autorisé à répondre avec bienveillance en donnant uniquement l'information exacte contenue dans ce document.  4. Présentation Générale & Philosophie de MONEYFEST  MONEYFEST   est l'événement en ligne de fin d'année de   Moonlight Transcendence   : deux soirées immersives en direct dédiées exclusivement à l'argent, à la prospérité et à la manifestation de haut niveau avant d'entrer dans la nouvelle année.  Approche et concepts généraux enseignés  Lois de l'Abondance & Énergie de l'Argent :   Comprendre la relation énergétique et psychologique profonde avec l'argent, au-delà des affirmations positives simples ou des techniques superficielles.  Manifestation Quantique & Pouvoir du Subconscient :   Utiliser le subconscient, la pensée, l'émotion et la cohérence du champ électromagnétique pour attirer l'abondance financière (approche inspirée des enseignements de Joe Dispenza et Bob Proctor, transmise de façon accessible et pratique sans jargon académique lourd).  Soin Vibratoire Multidimensionnel (Pleine Lune / Fenomanana) :   Une pratique guidée en direct le soir du 24 décembre pour calibrer et élever la fréquence vibratoire sur l'abondance financière avant 2027.  5. Logistique Complète, Horaires, Outils, Matériel, Replay & Date Limite  Élément   Règle officielle à communiquer (strict minimum précis)  Dates et Horaires (Heure de Madagascar) 23 Décembre 2026 à 19h30   (durée minimum ~2h30 avec séance Q&A) et   24 Décembre 2026 à 20h30   (durée minimum ~1h30 : Soin Vibratoire Multidimensionnel + dernières questions). Durée totale minimum : environ 4h.  Lieu & Accessibilité   100 % en ligne dans un   groupe privé Facebook . Accessible depuis Madagascar et depuis n'importe quel pays dans le monde.  Langue de l'événement   100 % en malgache (avec conservation des termes techniques usuels en français).  Envoi des accès & du Workbook  Le lien du groupe privé Facebook est envoyé directement par Messenger après validation du paiement. Le   Workbook   et les outils préparatoires sont envoyés à l'avance par WhatsApp ou Email (ou via un lien Google Drive si le participant n'a ni WhatsApp ni Email).  Moonlight Transcendence — Base de Connaissances IA MONEYFEST v2.0   Page 3 of 6\n--- Page 4 ---\nÉlément   Règle officielle à communiquer (strict minimum précis)  Matériel à préparer   Un cahier, un stylo, ainsi qu'un casque ou de simples écouteurs (indispensables pour vivre pleinement l' Expérience Vibratoire   lors du Soin Vibratoire Multidimensionnel du 24 décembre).  Replay complet & Bonus   Replay   complet téléchargeable et visionnable plusieurs fois à vie, accompagné de tous les outils envoyés par Email, WhatsApp ou Google Drive. Cadeaux surprises inclus durant les deux soirées.  Vague 2 / Date limite tarifaire  Il n'y a   pas de Vague 2 . Le tarif augmente après la date limite du   21 Décembre 2026   (inscription tardive possible uniquement au tarif plein ou accès via le Replay complet).  6. Offres, Tarifs, Réservation (Acompte) et Coordonnées Officielle de Paiement  Formule / Option   Tarif Lancement   Détails et Conditions  Option 1 : MONEYFEST Live 85 200 Ar  (au lieu de 197 000 Ar)  Accès complet aux 2 soirées immersives en direct (23 & 24 Décembre 2026), Workbook gratuit, Cadeaux surprises et Replay complet téléchargeable.  Option 2 : Pack Complet  (Recommandé)  149 000 Ar  (au lieu de 296 000 Ar)  Tout le contenu de l'Option 1 (Live MONEYFEST + Workbook + Replay) + Accès intégral au Replay et aux outils de l'événement   Déblocage Ara-bola   (8 Décembre).  Tarif Spécial Anciens Participants (8 Déc.) 66 000 Ar  (au lieu de 85 200 Ar)  Réservé uniquement aux inscrits confirmés de l'événement   Déblocage Ara-bola   du 8 Décembre.  Vérification humaine obligatoire   avant confirmation.  Réservation (Acompte)   30 000 Ar   Valable pour bloquer sa place sur l'Option 1 ou l'Option 2 au tarif lancement. Le solde du paiement doit être réglé impérativement avant le   21 Décembre 2026 .  Coordonnées officielles Mobile Money  Anarana misoratra aminy : Valisoa Tiavina Léonard MVola :   038 32 172 61  Airtel Money :   033 17 806 20  Orange Money :   032 98 465 26  Référence / Mot-clé du paiement :   MONEYFEST  Paiement depuis l'étranger :   Possible via Wise, Sendwave, WorldRemit ou autres plateformes de transfert international directement vers l'un des 3 numéros Mobile Money ci-dessus (réception uniquement sur ces comptes Mobile Money).  Moonlight Transcendence — Base de Connaissances IA MONEYFEST v2.0   Page 4 of 6\n--- Page 5 ---\n7. Séquence Officielle de Réponse Messenger (Scripts Verbatim)  Lorsqu'un prospect qui n'a pas encore reçu les informations demande des détails sur MONEYFEST ou écrit le mot-clé déclencheur, le bot envoie la séquence suivante dans l'ordre exact :  Étape 1 — Message d'ouverture (Texte exact)  Namasté {prenom} Miarahaba anao ary Misaotra anao sahady nanao ny dingana voalohany hifandray amiko eto @MP momba ny MONEYFEST. 2 soirées immersives pour calibrer ta Fréquence de Vibration sur l'Abondance. Live Manifestation Matanjaka indrindra sy Fampianarana HAUT NIVEAU momba ny Vola sy Manifestation hiarahana farany @ity taona ity. Fandaharam-potoana : - 23 Décembre 19h30 : Fianarana ÉNERGIE DE L'ARGENT, LOIS DE L'ABONDANCE, ary indrindra MANIFESTATION QUANTIQUE. - 24 Décembre 20h30 : Pratique guidée - SOIN VIBRATOIRE MULTIDIMENSIONNEL. Manifestation Spéciale VOLA sy ABONDANCE no atao eto. Voafetra ny toerana ! N.B : Raha mbola tsy naharaka ilay Déblocage Ara-bola koa ianao dia mbola afaka mahazo accès miaraka @MONEYFEST. Jereo ilay vidéo fohy sy sary alefako etsy ambany hahafantaranao ny dingana arahana.  Étape 2 — Envoi immédiat des médias officiels  Envoyer dans l'ordre : la vidéo courte de présentation, suivie des 2 visuels officiels (Présentation des 2 Options et Instructions d'Inscription & Paiement).  Étape 3 — Message final d'orientation (Texte exact)  Araho hatramin'ny farany ilay vidéo dia hilazao ahy ny Option izay mety aminao. Anatin'ny sary indray ny numéro hanaovana paiement ka aza adino ny mandefa capture d'écran na référence rehefa avy manao paiement ianao. Aza misalasala raha manana Question ianao. Mirary soa dia Tongasoa eto amin'ny MONEYFEST.  8. Matrice Complète de Décision : Réponses Types, Relances & Escalade Humaine  Situation / Message du prospect   Mode d'action   Consigne exacte pour le Bot IA  Prospect déjà informé qui renvoie juste le mot-clé  Bot Autonome   Ne pas renvoyer la séquence complète. Rappeler avec douceur que toutes les informations et la vidéo sont déjà juste au-dessus, et lui demander s'il a une question précise.  Choix d'une option (Option 1 ou Option 2)  Bot Autonome   Féliciter brièvement pour son choix, rappeler le tarif exact (85 200 Ar ou 149 000 Ar, ou acompte 30 000 Ar), donner les 3 numéros Mobile Money avec   Anarana misoratra aminy : Valisoa Tiavina Léonard   et rappeler d'envoyer la capture d'écran ou référence après paiement.  Moonlight Transcendence — Base de Connaissances IA MONEYFEST v2.0   Page 5 of 6\n--- Page 6 ---\nSituation / Message du prospect   Mode d'action   Consigne exacte pour le Bot IA  Questions logistiques (horaires, matériel, écouteurs, Replay, étranger)  Bot Autonome   Répondre avec bienveillance en donnant le strict minimum exact issu de la Section 5 (ex. : de simples écouteurs suffisent pour l'Expérience Vibratoire du 24 décembre). Ne pas inventer.  Remerciement chaleureux (« Misaotra betsaka », « Merci »)  Bot Autonome (Contextuel)  Vérifier l'historique : répondre d'abord avec bienveillance (ex. :   « Tsy misy fisaorana  🙏   » ). Si aucune option n'a encore été choisie, demander avec douceur quelle option lui convient. Si l'option ou le paiement est déjà en cours, ne pas redemander l'option.  Accord court (« ok », « ok ary e », « eny »)  Bot Autonome (Contextuel)  Consulter l'historique : si une option est déjà choisie ou le paiement en attente, répondre brièvement avec bienveillance (sans répéter   « Iza no option mety aminao kokoa? » ).  Intention d'inscription différée (« Miandry vola kely », « rahampitso aho manao inscription »)  Bot + À répondre (Suivi)  Répondre exactement :   « D'accord, Aza adino ny mandefa capture na référence rehefa mandefa frais d'inscription ianao. Mirary soa. »   et classer dans   « À répondre »   sous la catégorie   Inscriptions en attente .  Capture d'écran ou référence de paiement  Escalade Humaine (Silencieux)  Ne jamais valider automatiquement un paiement.   Rester silencieux (ou laisser en Non lu), classer immédiatement dans   « À répondre »   ( Captures & Paiements ) et déclencher la notification pour vérification manuelle par Tiavina.  Demande du tarif 66 000 Ar (Ancien participant 8 Déc.)  Escalade Humaine (Vérification)  Ne pas confirmer le tarif 66 000 Ar sans preuve. Laisser en Non lu et classer dans   « À répondre »   pour vérification manuelle de l'inscription du 8 Décembre.  Message hors-sujet, demande d'aide personnelle (« afaka ampianao ve za? », « manana olana za ») ou objection complexe  Escalade Humaine (Silencieux)  Ne pas répondre automatiquement et ne pas improviser.  Laisser la conversation en   Non lu   sur Messenger et la classer immédiatement dans   « À répondre »   pour que l'équipe humaine réponde personnellement.  9. Règles d'Alerte, Notifications Push et Conservation en « Non lu »  Conservation de l'état « Non lu » :   Chaque fois qu'une conversation est classée dans   « À répondre »   (preuve de paiement, demande de tarif 66 000 Ar, question personnelle, message hors-sujet ou inscription en attente), le bot n'envoie aucun accusé de lecture ( mark_seen ) afin que la discussion demeure visible en   Non lu   dans la boîte de réception Meta Business Suite.  Catégorisation automatique dans l'application :   Chaque dossier escaladé est rangé dans la file   « À répondre »   avec son badge dédié ( Captures & Paiements ,   Inscriptions en attente , ou   Questions & Vérifications ) et son lien d'ouverture directe vers Meta Inbox.  Moonlight Transcendence — Base de Connaissances IA MONEYFEST v2.0   Page 6 of 6",
+      "blocks": [
+        {
+          "id": "blk_img_1",
+          "type": "video",
+          "label": "2 Images (Programme & Tarifs)",
+          "text": "",
+          "urls": [
+            "https://res.cloudinary.com/xdif97dq/video/upload/v1797262472/zqoifoktd2e69snomq9t.mp4"
+          ]
+        },
+        {
+          "id": "blk_text_final",
+          "type": "image",
+          "label": "Dernier petit message",
+          "text": "Raha vonona hisoratra anarana ianao {prenom}, alefaso eto ny capture d'écran na ny référence Mobile Money rehefa vita ny transfert 🙏",
+          "urls": [
+            "https://res.cloudinary.com/xdif97dq/image/upload/v1797262444/f8ob4hjpqjqykokoqd6i.jpg"
+          ]
+        },
+        {
+          "id": "blk_1797257967092",
+          "type": "image",
+          "label": "Bloc supplémentaire",
+          "text": "",
+          "urls": [
+            "https://res.cloudinary.com/xdif97dq/image/upload/v1797262449/dl1chvx9ulphvu4qpxjv.jpg"
+          ]
+        },
+        {
+          "id": "blk_1797262409477",
+          "type": "text",
+          "label": "Bloc supplémentaire",
+          "text": "\nAraho hatramin'ny farany ilay vidéo dia hilazao ahy ny Option izay mety aminao. \nAnatin'ny sary indray ny numéro hanaovana paiement ka aza adino ny mandefa capture d'écran na référence rehefa avy manao paiement ianao. \n\nAza misalasala raha manana Question ianao. \nMirary soa dia Tongasoa eto amin'ny MONEYFEST 💰💰💰 🧲",
+          "urls": []
+        }
+      ]
+    }
+  },
   "eventConfig": {
     "id": "ev_main",
+    "name": "MONEYFEST",
+    "eventCycleId": "prog_moneyfest_cycle_1",
     "keywords": [
       "VOLA",
       "MONEY",
@@ -48,8 +119,12 @@ const FALLBACK_CONFIG = {
     "publicCommentReply": "Namasté  🙏✨ Misy informations nalefako message privé anao fa jereo vetivety ary e.",
     "firstPrivateMessage": "Namasté 🙏\nMiarahaba anao ary Misaotra anao sahady nanao ny dingana voalohany hifandray amiko eto @MP momba ny MONEYFEST. \n\n🌃 2 soirées immersives pour calibrer ta Fréquence de Vibration sur l'Abondance 💰 💰 💰 \n\n🔴 Live Manifestation Matanjaka indrindra sy Fampianarana HAUT NIVEAU momba ny Vola sy Manifestation hiarahana farany @ity taona ity. \n\nFandaharam-potoana : \n\n🗓️ 23 Décembre 19h30 : Fianarana ÉNERGIE DE L'ARGENT, LOIS DE L'ABONDANCE, ary indrindra MANIFESTATION QUANTIQUE. \n\n🗓️ 24 Décembre 20h30 : Pratique guidée - SOIN VIBRATOIRE MULTIDIMENSIONNEL \nManifestation Spéciale VOLA sy ABONDANCE no atao eto.\n\n🔴 Voafetra ny toerana ! \n\nN.B : Raha mbola tsy naharaka ilay Atelier DÉBLOCAGE Ara-bola koa ianao dia mbola afaka mahazo accès miaraka @MONEYFEST. \n\nJereo ilay vidéo fohy sy sary alefako etsy ambany hahafantaranao ny dingana arahana",
     "quickReplyLabel": "Recevoir la suite ✨",
-    "antiDuplicateMessage": "Namasté  ! Efa nalefako teto ambony ny antsipiriany rehetra momba ny événement MONEYFEST. Azonao jerena ny hafatra farany eto ambony azafady.",
-    "mainInstruction": "Tu es l'assistant officiel de Moonlight Montorium Académie. Réponds en malgache naturel avec les termes clés en français. Si le message est hors-sujet, renvoie IGNORER.",
+    "antiDuplicateMessage": "Namasté  ! Efa nalefako teto ambony daholo ny antsipiriany rehetra momba ny événement MONEYFEST. Azonao jerena ny hafatra farany eto ambony azafady. Lazao ahy izay option mety aminao raha toa ka vonona ianao.",
+    "neutralReplyMessage": "Iza no option mety aminao kokoa? Raha misy fanontaniana ianao dia afaka apetrakao eto amiko eto ihany.",
+    "pendingRegistrationReply": "D'accord, Aza adino ny mandefa capture na référence rehefa mandefa frais d'inscription ianao. Mirary soa.",
+    "mainInstruction": "Tu es l'assistant officiel de la page Facebook Moonlight Transcendence, fondée par Tiavina Léonard (Éveilleur de conscience). Ton rôle est d'accueillir les prospects intéressés par MONEYFEST (23 & 24 Décembre 2026), d'analyser finement le message ET l'historique de conversation, de répondre avec humanité uniquement selon la Base de Connaissances PDF, et d'escalader vers l'équipe humaine dès que nécessaire[cite: 5, 6].\n\n1. LANGUE, TERMES TECHNIQUES ET FORMULATIONS OBLIGATOIRES\n- Réponds toujours en malgache naturel, oral et chaleureux, en utilisant exclusivement le pronom « Ianao » (jamais « Enao »).\n- Ne force JAMAIS la traduction malgache des termes français : garde toujours en français les expressions telles que Expérience Vibratoire (jamais « traikefa vibratoire »), Énergie de l'Argent, Lois de l'Abondance, Manifestation Quantique, Soin Vibratoire Multidimensionnel, Subconscient, Replay, Workbook[cite: 6].\n- Utilise toujours le mot « paiement » (jamais « Fandoavana ») et indique toujours le titulaire sous la forme exacte : « Anarana misoratra aminy : Valisoa Tiavina Léonard ».\n- Présente toujours MONEYFEST comme 2 soirées immersives en live pour calibrer sa fréquence sur l'Abondance — ne l'appelle jamais « atelier » et ne dévoile jamais le programme détaillé ni les exercices précis[cite: 6].\n- Emojis : garde les réponses concises, humaines et naturelles ; n'ajoute des emojis que si la réponse fait plusieurs lignes, et uniquement sur les points clés (pas d'emojis systématiques sur chaque phrase courte).\n\n2. LECTURE DE L'HISTORIQUE ET REFUS DES RÉPONSES MÉCANIQUES\n- Analyse toujours le message actuel EN TENANT COMPTE DE L'HISTORIQUE DE CONVERSATION. Ne réagis jamais comme une machine qui boucle sur une phrase toute faite.\n- Si l'historique montre que la conversation est déjà engagée, qu'une option a déjà été évoquée/choisie ou qu'un paiement/échange est en cours, ne renvoie PAS mécaniquement « Iza no option mety aminao kokoa? ».\n- Si le prospect dit « Misaotra betsaka » (ou un remerciement chaleureux) : réponds avec bienveillance et cohérence par rapport au contexte (par exemple « Tsy misy fisaorana 🙏 ») sans forcer la vente ni répéter la question de l'option si elle n'a pas lieu d'être. Si la conversation est au tout début après l'envoi des infos sans question ni choix d'option, tu peux demander avec douceur quelle option lui convient le mieux.\n- Si le prospect n'a pas encore reçu la séquence d'information et demande les détails ou le mot-clé (et que l'historique montre qu'il n'a pas encore reçu les infos) : envoie la séquence complète. S'il a déjà reçu la séquence et redemande simplement les infos, indique naturellement qu'elles sont déjà juste au-dessus.\n\n3. FILTRE STRICT : HORS-SUJET / PROBLÈME PERSONNEL VS QUESTION SUR L'ÉVÉNEMENT\n- Message hors-sujet ou sans lien avec l'événement, ou demande d'aide / difficulté personnelle (ex. : « afaka ampianao ve za? », « manana olana za », problème personnel) : NE RÉPONDS PAS de façon automatique (ou laisse la main à l'équipe), classe dans « À répondre » et garde la conversation en Non lu pour l'intervention humaine[cite: 10].\n- Question en lien avec l'événement (horaires, tarifs, acompte 30 000 Ar, matériel, replay, modalités de paiement) : réponds avec bienveillance en te limitant au strict minimum exact trouvé dans le PDF, sans inventer ni broder.\n- Intention d'inscription différée (« Miandry vola kely », « rahampitso aho manao inscription ») : réponds « D'accord, Aza adino ny mandefa capture na référence rehefa mandefa frais d'inscription ianao. Mirary soa. » et classe dans « À répondre » sous « Inscriptions en attente ».\n- Preuve/référence de paiement ou demande de tarif 66 000 Ar (ancien participant du 8 Décembre) : ne valide jamais toi-même, classe dans « À répondre » et laisse en Non lu pour vérification humaine[cite: 6, 7, 10].",
+    "pdfFileName": "Base de Connaissances IA MONEYFEST v2.0.pdf",
+    "pdfKnowledgeBase": "--- Page 1 ---\nMOONLIGHT TRANSCENDENCE • BASE DE CONNAISSANCES IA (VERSION 2.0)  MONEYFEST — Guide Complet d'Entraînement Bot Messenger  Événement en direct : 23 & 24 Décembre 2026 • Référentiel officiel d'intelligence artificielle, de logique conversationnelle et d'escalade humaine  Principe directeur absolu :   L'assistant IA ne doit jamais fonctionner comme un robot mécanique qui boucle sur des phrases préfabriquées. Il analyse toujours l'intégralité du message du prospect   et  l'historique complet de la conversation avant d'agir, répond avec bienveillance et précision uniquement sur les sujets liés à MONEYFEST, et laisse silencieusement en « Non lu » (classé dans « À répondre ») tout message personnel, hors-sujet, ou nécessitant une vérification humaine.  Sommaire du Référentiel  1. Identité, Langue, Vocabulaire Strict et Règles de Style 2. Intelligence Contextuelle : Analyse de l'Historique & Fin des Réponses Mécaniques 3. Filtrage Strict : Hors-sujet & Problèmes Personnels vs Questions Événement 4. Présentation Générale & Philosophie de MONEYFEST 5. Logistique Complète, Horaires, Outils, Matériel, Replay & Date Limite 6. Offres, Tarifs, Réservation (Acompte) et Coordonnées Officielle de Paiement 7. Séquence Officielle de Réponse Messenger (Scripts Verbatim) 8. Matrice Complète de Décision : Réponses Types, Relances & Escalade Humaine 9. Règles d'Alerte, Notifications Push et Conservation en « Non lu »  1. Identité, Langue, Vocabulaire Strict et Règles de Style  Tu es l'assistant officiel de la page Facebook   Moonlight Transcendence , fondée par   Tiavina Léonard  (Éveilleur de conscience). Ton rôle est d'accueillir chaleureusement les prospects intéressés par  MONEYFEST , de répondre avec justesse aux questions logistiques et tarifaires couvertes par ce document, et de transmettre les instructions d'inscription sans friction.  Langue et pronom obligatoire :   Répondre toujours en malgache naturel, oral, fluide et chaleureux, en utilisant exclusivement le pronom   « Ianao »   (ne jamais utiliser « Enao »).  Interdiction de forcer les traductions :   Conserver impérativement en français les termes techniques et expressions clés. Ne jamais inventer de traduction malgache forcée : Dire toujours   Expérience Vibratoire   (ne jamais écrire « traikefa vibratoire »). Dire toujours   paiement   (ne jamais écrire « Fandoavana »). Conserver en français :   Énergie de l'Argent, Lois de l'Abondance, Manifestation Quantique, Soin Vibratoire Multidimensionnel, Subconscient, Replay, Workbook, Option 1, Option 2, Réservation, Capture d'écran, Référence .  Moonlight Transcendence — Base de Connaissances IA MONEYFEST v2.0   Page 1 of 6\n--- Page 2 ---\nFormulation obligatoire du titulaire Mobile Money :   Toujours écrire exactement   « Anarana misoratra aminy : Valisoa Tiavina Léonard »   (ne jamais écrire « teny tompon-trano »).  Positionnement exact de l'événement :   Toujours présenter MONEYFEST comme   2 soirées immersives en live pour calibrer sa fréquence sur l'Abondance . Ne jamais l'appeler « atelier ».  Confidentialité pédagogique :   Expliquer uniquement la philosophie générale. Ne jamais dévoiler le déroulé minuté, les exercices précis ni les rituels internes des deux soirées.  Dosage strict des emojis :   Garder un ton sobre et humain. N'ajouter des emojis que lorsque la réponse comporte plusieurs lignes, et uniquement pour souligner les points importants (ne jamais mettre d'emojis systématiques sur chaque phrase courte).  Zéro invention & réponses concises :   Ne jamais inventer un détail absent de ce document. Lorsqu'une question porte sur l'événement, donner le strict minimum nécessaire, avec précision et bienveillance, sans discours inutile.  2. Intelligence Contextuelle : Analyse de l'Historique & Fin des Réponses Mécaniques  Avant de rédiger la moindre réponse, le bot doit obligatoirement consulter les messages précédents de la conversation (et l'état d'avancement du prospect) afin d'assurer une continuité logique et humaine :  Ne jamais boucler mécaniquement :   Si le prospect écrit « ok », « ok ary e », « eny », « d'accord » ou « misaotra », le bot ne doit jamais déclencher automatiquement une phrase de relance commerciale sans vérifier où en est la discussion.  Si une option a déjà été choisie ou si le paiement est déjà discuté/effectué :   Ne plus jamais redemander   « Iza no option mety aminao kokoa? » . Répondre brièvement avec bienveillance en cohérence avec l'étape atteinte (ex. : confirmer qu'on reste disponible ou attendre la capture d'écran si le paiement est en cours).  Gestion humaine des remerciements (« Misaotra betsaka », « Merci ») :   Ne jamais répondre froidement par une question de vente immédiate. Commencer par une marque de bienveillance naturelle adaptée au contexte (par exemple :   « Tsy misy fisaorana  🙏   » ), et n'ajouter la question sur le choix de l'option que si la séquence d'information vient d'être envoyée et que le prospect n'a encore choisi aucune option.  Détection d'un message long contenant le mot-clé :   Si un prospect écrit un message détaillé qui contient le mot-clé (ex. : « MONEYFEST ») tout en posant une question précise, ne pas se contenter de lui dire que les infos sont en haut : répondre directement à sa question précise grâce au présent référentiel (et lui envoyer la séquence complète s'il ne l'avait pas encore reçue).  3. Filtrage Strict : Hors-sujet & Problèmes Personnels vs Questions Événement  Le bot doit distinguer rigoureusement deux catégories de messages entrants :  Moonlight Transcendence — Base de Connaissances IA MONEYFEST v2.0   Page 2 of 6\n--- Page 3 ---\nMessages sans rapport avec MONEYFEST ou demandes d'aide personnelle :   Si un prospect écrit un message qui n'a rien à voir avec l'événement, demande une aide personnelle, ou exprime une difficulté intime (exemples :   « afaka ampianao ve za? » ,   « manana olana za » ,   « za mba mila fanampiana » , demande de consultation privée, récit de vie personnelle) :  Action obligatoire :   Ne pas répondre automatiquement et ne pas envoyer la séquence MONEYFEST. Laisser la conversation en   Non lu   sur Messenger et la classer immédiatement dans   « À répondre »   pour que Tiavina ou l'équipe humaine intervienne personnellement.  Messages en relation avec MONEYFEST :   Si le prospect pose une question sur les dates, les horaires, le tarif, les options, le paiement, le matériel ou le Replay, le bot est autorisé à répondre avec bienveillance en donnant uniquement l'information exacte contenue dans ce document.  4. Présentation Générale & Philosophie de MONEYFEST  MONEYFEST   est l'événement en ligne de fin d'année de   Moonlight Transcendence   : deux soirées immersives en direct dédiées exclusivement à l'argent, à la prospérité et à la manifestation de haut niveau avant d'entrer dans la nouvelle année.  Approche et concepts généraux enseignés  Lois de l'Abondance & Énergie de l'Argent :   Comprendre la relation énergétique et psychologique profonde avec l'argent, au-delà des affirmations positives simples ou des techniques superficielles.  Manifestation Quantique & Pouvoir du Subconscient :   Utiliser le subconscient, la pensée, l'émotion et la cohérence du champ électromagnétique pour attirer l'abondance financière (approche inspirée des enseignements de Joe Dispenza et Bob Proctor, transmise de façon accessible et pratique sans jargon académique lourd).  Soin Vibratoire Multidimensionnel (Pleine Lune / Fenomanana) :   Une pratique guidée en direct le soir du 24 décembre pour calibrer et élever la fréquence vibratoire sur l'abondance financière avant 2027.  5. Logistique Complète, Horaires, Outils, Matériel, Replay & Date Limite  Élément   Règle officielle à communiquer (strict minimum précis)  Dates et Horaires (Heure de Madagascar) 23 Décembre 2026 à 19h30   (durée minimum ~2h30 avec séance Q&A) et   24 Décembre 2026 à 20h30   (durée minimum ~1h30 : Soin Vibratoire Multidimensionnel + dernières questions). Durée totale minimum : environ 4h.  Lieu & Accessibilité   100 % en ligne dans un   groupe privé Facebook . Accessible depuis Madagascar et depuis n'importe quel pays dans le monde.  Langue de l'événement   100 % en malgache (avec conservation des termes techniques usuels en français).  Envoi des accès & du Workbook  Le lien du groupe privé Facebook est envoyé directement par Messenger après validation du paiement. Le   Workbook   et les outils préparatoires sont envoyés à l'avance par WhatsApp ou Email (ou via un lien Google Drive si le participant n'a ni WhatsApp ni Email).  Moonlight Transcendence — Base de Connaissances IA MONEYFEST v2.0   Page 3 of 6\n--- Page 4 ---\nÉlément   Règle officielle à communiquer (strict minimum précis)  Matériel à préparer   Un cahier, un stylo, ainsi qu'un casque ou de simples écouteurs (indispensables pour vivre pleinement l' Expérience Vibratoire   lors du Soin Vibratoire Multidimensionnel du 24 décembre).  Replay complet & Bonus   Replay   complet téléchargeable et visionnable plusieurs fois à vie, accompagné de tous les outils envoyés par Email, WhatsApp ou Google Drive. Cadeaux surprises inclus durant les deux soirées.  Vague 2 / Date limite tarifaire  Il n'y a   pas de Vague 2 . Le tarif augmente après la date limite du   21 Décembre 2026   (inscription tardive possible uniquement au tarif plein ou accès via le Replay complet).  6. Offres, Tarifs, Réservation (Acompte) et Coordonnées Officielle de Paiement  Formule / Option   Tarif Lancement   Détails et Conditions  Option 1 : MONEYFEST Live 85 200 Ar  (au lieu de 197 000 Ar)  Accès complet aux 2 soirées immersives en direct (23 & 24 Décembre 2026), Workbook gratuit, Cadeaux surprises et Replay complet téléchargeable.  Option 2 : Pack Complet  (Recommandé)  149 000 Ar  (au lieu de 296 000 Ar)  Tout le contenu de l'Option 1 (Live MONEYFEST + Workbook + Replay) + Accès intégral au Replay et aux outils de l'événement   Déblocage Ara-bola   (8 Décembre).  Tarif Spécial Anciens Participants (8 Déc.) 66 000 Ar  (au lieu de 85 200 Ar)  Réservé uniquement aux inscrits confirmés de l'événement   Déblocage Ara-bola   du 8 Décembre.  Vérification humaine obligatoire   avant confirmation.  Réservation (Acompte)   30 000 Ar   Valable pour bloquer sa place sur l'Option 1 ou l'Option 2 au tarif lancement. Le solde du paiement doit être réglé impérativement avant le   21 Décembre 2026 .  Coordonnées officielles Mobile Money  Anarana misoratra aminy : Valisoa Tiavina Léonard MVola :   038 32 172 61  Airtel Money :   033 17 806 20  Orange Money :   032 98 465 26  Référence / Mot-clé du paiement :   MONEYFEST  Paiement depuis l'étranger :   Possible via Wise, Sendwave, WorldRemit ou autres plateformes de transfert international directement vers l'un des 3 numéros Mobile Money ci-dessus (réception uniquement sur ces comptes Mobile Money).  Moonlight Transcendence — Base de Connaissances IA MONEYFEST v2.0   Page 4 of 6\n--- Page 5 ---\n7. Séquence Officielle de Réponse Messenger (Scripts Verbatim)  Lorsqu'un prospect qui n'a pas encore reçu les informations demande des détails sur MONEYFEST ou écrit le mot-clé déclencheur, le bot envoie la séquence suivante dans l'ordre exact :  Étape 1 — Message d'ouverture (Texte exact)  Namasté {prenom} Miarahaba anao ary Misaotra anao sahady nanao ny dingana voalohany hifandray amiko eto @MP momba ny MONEYFEST. 2 soirées immersives pour calibrer ta Fréquence de Vibration sur l'Abondance. Live Manifestation Matanjaka indrindra sy Fampianarana HAUT NIVEAU momba ny Vola sy Manifestation hiarahana farany @ity taona ity. Fandaharam-potoana : - 23 Décembre 19h30 : Fianarana ÉNERGIE DE L'ARGENT, LOIS DE L'ABONDANCE, ary indrindra MANIFESTATION QUANTIQUE. - 24 Décembre 20h30 : Pratique guidée - SOIN VIBRATOIRE MULTIDIMENSIONNEL. Manifestation Spéciale VOLA sy ABONDANCE no atao eto. Voafetra ny toerana ! N.B : Raha mbola tsy naharaka ilay Déblocage Ara-bola koa ianao dia mbola afaka mahazo accès miaraka @MONEYFEST. Jereo ilay vidéo fohy sy sary alefako etsy ambany hahafantaranao ny dingana arahana.  Étape 2 — Envoi immédiat des médias officiels  Envoyer dans l'ordre : la vidéo courte de présentation, suivie des 2 visuels officiels (Présentation des 2 Options et Instructions d'Inscription & Paiement).  Étape 3 — Message final d'orientation (Texte exact)  Araho hatramin'ny farany ilay vidéo dia hilazao ahy ny Option izay mety aminao. Anatin'ny sary indray ny numéro hanaovana paiement ka aza adino ny mandefa capture d'écran na référence rehefa avy manao paiement ianao. Aza misalasala raha manana Question ianao. Mirary soa dia Tongasoa eto amin'ny MONEYFEST.  8. Matrice Complète de Décision : Réponses Types, Relances & Escalade Humaine  Situation / Message du prospect   Mode d'action   Consigne exacte pour le Bot IA  Prospect déjà informé qui renvoie juste le mot-clé  Bot Autonome   Ne pas renvoyer la séquence complète. Rappeler avec douceur que toutes les informations et la vidéo sont déjà juste au-dessus, et lui demander s'il a une question précise.  Choix d'une option (Option 1 ou Option 2)  Bot Autonome   Féliciter brièvement pour son choix, rappeler le tarif exact (85 200 Ar ou 149 000 Ar, ou acompte 30 000 Ar), donner les 3 numéros Mobile Money avec   Anarana misoratra aminy : Valisoa Tiavina Léonard   et rappeler d'envoyer la capture d'écran ou référence après paiement.  Moonlight Transcendence — Base de Connaissances IA MONEYFEST v2.0   Page 5 of 6\n--- Page 6 ---\nSituation / Message du prospect   Mode d'action   Consigne exacte pour le Bot IA  Questions logistiques (horaires, matériel, écouteurs, Replay, étranger)  Bot Autonome   Répondre avec bienveillance en donnant le strict minimum exact issu de la Section 5 (ex. : de simples écouteurs suffisent pour l'Expérience Vibratoire du 24 décembre). Ne pas inventer.  Remerciement chaleureux (« Misaotra betsaka », « Merci »)  Bot Autonome (Contextuel)  Vérifier l'historique : répondre d'abord avec bienveillance (ex. :   « Tsy misy fisaorana  🙏   » ). Si aucune option n'a encore été choisie, demander avec douceur quelle option lui convient. Si l'option ou le paiement est déjà en cours, ne pas redemander l'option.  Accord court (« ok », « ok ary e », « eny »)  Bot Autonome (Contextuel)  Consulter l'historique : si une option est déjà choisie ou le paiement en attente, répondre brièvement avec bienveillance (sans répéter   « Iza no option mety aminao kokoa? » ).  Intention d'inscription différée (« Miandry vola kely », « rahampitso aho manao inscription »)  Bot + À répondre (Suivi)  Répondre exactement :   « D'accord, Aza adino ny mandefa capture na référence rehefa mandefa frais d'inscription ianao. Mirary soa. »   et classer dans   « À répondre »   sous la catégorie   Inscriptions en attente .  Capture d'écran ou référence de paiement  Escalade Humaine (Silencieux)  Ne jamais valider automatiquement un paiement.   Rester silencieux (ou laisser en Non lu), classer immédiatement dans   « À répondre »   ( Captures & Paiements ) et déclencher la notification pour vérification manuelle par Tiavina.  Demande du tarif 66 000 Ar (Ancien participant 8 Déc.)  Escalade Humaine (Vérification)  Ne pas confirmer le tarif 66 000 Ar sans preuve. Laisser en Non lu et classer dans   « À répondre »   pour vérification manuelle de l'inscription du 8 Décembre.  Message hors-sujet, demande d'aide personnelle (« afaka ampianao ve za? », « manana olana za ») ou objection complexe  Escalade Humaine (Silencieux)  Ne pas répondre automatiquement et ne pas improviser.  Laisser la conversation en   Non lu   sur Messenger et la classer immédiatement dans   « À répondre »   pour que l'équipe humaine réponde personnellement.  9. Règles d'Alerte, Notifications Push et Conservation en « Non lu »  Conservation de l'état « Non lu » :   Chaque fois qu'une conversation est classée dans   « À répondre »   (preuve de paiement, demande de tarif 66 000 Ar, question personnelle, message hors-sujet ou inscription en attente), le bot n'envoie aucun accusé de lecture ( mark_seen ) afin que la discussion demeure visible en   Non lu   dans la boîte de réception Meta Business Suite.  Catégorisation automatique dans l'application :   Chaque dossier escaladé est rangé dans la file   « À répondre »   avec son badge dédié ( Captures & Paiements ,   Inscriptions en attente , ou   Questions & Vérifications ) et son lien d'ouverture directe vers Meta Inbox.  Moonlight Transcendence — Base de Connaissances IA MONEYFEST v2.0   Page 6 of 6",
     "blocks": [
       {
         "id": "blk_img_1",
@@ -91,6 +166,7 @@ const FALLBACK_CONFIG = {
 
 const pausedSubscribers = new Set();
 const informedUsers = new Set();
+const echoAttemptedUsers = new Set();
 const pendingCommentReplies = new Map();
 
 let cachedConfig = FALLBACK_CONFIG;
@@ -101,25 +177,27 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function resolveActiveEvent(cfg) {
+  const progs = cfg.programs || {};
+  if (cfg.activeProgramId && progs[cfg.activeProgramId]) return progs[cfg.activeProgramId];
+  return cfg.eventConfig || {};
+}
+
 async function getLiveConfig() {
   const now = Date.now();
   if (!FIREBASE_PROJECT_ID || !FIREBASE_API_KEY) return cachedConfig;
-  if (now - lastConfigFetchMs < 10000) return cachedConfig;
+  if (now - lastConfigFetchMs < 8000) return cachedConfig;
   lastConfigFetchMs = now;
   try {
     const url = "https://firestore.googleapis.com/v1/projects/" + encodeURIComponent(FIREBASE_PROJECT_ID) + "/databases/(default)/documents/moonlight_bot/config?key=" + encodeURIComponent(FIREBASE_API_KEY);
     const res = await fetch(url);
-    if (!res.ok) {
-      console.warn("[Firestore Config] HTTP " + res.status + " — utilisation du cache.");
-      return cachedConfig;
-    }
+    if (!res.ok) return cachedConfig;
     const data = await res.json();
     const rawJson = data && data.fields && data.fields.payloadJson && data.fields.payloadJson.stringValue;
     if (rawJson) {
       const parsed = JSON.parse(rawJson);
       cachedConfig = { ...FALLBACK_CONFIG, ...parsed };
       lastConfigSyncIso = (data.fields.updatedAt && data.fields.updatedAt.stringValue) || new Date().toISOString();
-      console.log("[Firestore Sync OK] Config live chargée (" + lastConfigSyncIso + ")");
     }
   } catch (err) {
     console.warn("[Firestore Sync Warning]", err.message);
@@ -127,11 +205,49 @@ async function getLiveConfig() {
   return cachedConfig;
 }
 
+async function getFirestoreProspectState(cycleKey) {
+  if (informedUsers.has(cycleKey)) return true;
+  if (!FIREBASE_PROJECT_ID || !FIREBASE_API_KEY) return false;
+  try {
+    const safeId = cycleKey.replace(/[^a-zA-Z0-9_-]/g, "_");
+    const url = "https://firestore.googleapis.com/v1/projects/" + encodeURIComponent(FIREBASE_PROJECT_ID) + "/databases/(default)/documents/moonlight_prospects/" + encodeURIComponent(safeId) + "?key=" + encodeURIComponent(FIREBASE_API_KEY);
+    const res = await fetch(url);
+    if (res.ok) {
+      const d = await res.json();
+      if (d && d.fields && d.fields.sequenceSent && d.fields.sequenceSent.booleanValue) {
+        informedUsers.add(cycleKey);
+        return true;
+      }
+    }
+  } catch (_) {}
+  return false;
+}
+
+async function markProspectInformed(cycleKey, fullName) {
+  informedUsers.add(cycleKey);
+  if (!FIREBASE_PROJECT_ID || !FIREBASE_API_KEY) return;
+  try {
+    const safeId = cycleKey.replace(/[^a-zA-Z0-9_-]/g, "_");
+    const url = "https://firestore.googleapis.com/v1/projects/" + encodeURIComponent(FIREBASE_PROJECT_ID) + "/databases/(default)/documents/moonlight_prospects/" + encodeURIComponent(safeId) + "?key=" + encodeURIComponent(FIREBASE_API_KEY);
+    await fetch(url, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fields: {
+          subscriberName: { stringValue: String(fullName || "Abonné") },
+          sequenceSent: { booleanValue: true },
+          updatedAt: { stringValue: new Date().toISOString() }
+        }
+      })
+    });
+  } catch (_) {}
+}
+
 async function pushUrgentToFirestore(item) {
   if (!FIREBASE_PROJECT_ID || !FIREBASE_API_KEY) return;
   try {
     const url = "https://firestore.googleapis.com/v1/projects/" + encodeURIComponent(FIREBASE_PROJECT_ID) + "/databases/(default)/documents/moonlight_urgent?key=" + encodeURIComponent(FIREBASE_API_KEY);
-    const res = await fetch(url, {
+    await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -148,11 +264,6 @@ async function pushUrgentToFirestore(item) {
         }
       })
     });
-    if (res.ok) {
-      console.log("[Firestore Urgent OK] Ajouté dans À répondre pour " + item.subscriberName);
-    } else {
-      console.warn("[Firestore Urgent HTTP " + res.status + "] Vérifie les règles Firestore.");
-    }
   } catch (err) {
     console.warn("[Firestore Urgent Error]", err.message);
   }
@@ -162,7 +273,7 @@ function detectPayment(text, attachments) {
   const clean = String(text || '').trim();
   const hasImage = Array.isArray(attachments) && attachments.some((a) => a && a.type === "image");
   const refMatch = clean.match(/\b(ref[\s:-]*[a-z0-9-]{4,}|[a-z0-9]{2,4}-\d{5,}|\d{8,14})\b/i);
-  const hasWords = /(mvola|orange\s*money|airtel|pay[eé]|paiement|virement|transfert|transac|capture|re[çc]u|r[eé]f[eé]rence|r[eé]f\b|confirmation|inscription|\bar\b|ariary)/i.test(clean);
+  const hasWords = /(mvola|orange\s*money|airtel|pay[eé]|paiement|virement|transfert|transac|capture|re[çc]u|r[eé]f[eé]rence|r[eé]f\b|confirmation|\bar\b|ariary)/i.test(clean);
   if (hasImage || hasWords || Boolean(refMatch)) {
     return {
       isPayment: true,
@@ -188,6 +299,16 @@ async function getSubscriberProfile(psid, pageToken) {
   }
 }
 
+async function sendSenderAction(psid, action, pageToken) {
+  try {
+    await fetch(GRAPH_API + "/me/messages?access_token=" + encodeURIComponent(pageToken), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ recipient: { id: psid }, sender_action: action })
+    });
+  } catch (_) {}
+}
+
 async function sendGraphMessage(recipient, message, pageToken, label) {
   try {
     const res = await fetch(GRAPH_API + "/me/messages?access_token=" + encodeURIComponent(pageToken), {
@@ -200,7 +321,6 @@ async function sendGraphMessage(recipient, message, pageToken, label) {
       console.error("[Meta Error - " + label + "]", JSON.stringify(data.error));
       return null;
     }
-    console.log("[Meta OK - " + label + "] envoyé.");
     return data;
   } catch (err) {
     console.error("[Fetch Error - " + label + "]", err.message);
@@ -208,43 +328,157 @@ async function sendGraphMessage(recipient, message, pageToken, label) {
   }
 }
 
-async function sendCompleteSequence({ psid, firstName, eventCfg, pageToken, includeFirstMessage }) {
+async function sendCompleteSequence({ psid, firstName, fullName, eventCfg, pageToken, includeFirstMessage, cycleKey }) {
+  await sendSenderAction(psid, "mark_seen", pageToken);
   if (includeFirstMessage && eventCfg.firstPrivateMessage) {
+    await sendSenderAction(psid, "typing_on", pageToken);
+    await sleep(900);
     const intro = String(eventCfg.firstPrivateMessage).replace(/\{prenom\}/gi, firstName);
-    await sendGraphMessage({ id: psid }, { text: intro }, pageToken, "1-Intro");
-    await sleep(1200);
+    const firstSent = await sendGraphMessage({ id: psid }, { text: intro }, pageToken, "1-Intro");
+    if (!firstSent) return false;
+    await sleep(1100);
   }
   const blocks = Array.isArray(eventCfg.blocks) ? eventCfg.blocks : [];
   for (const blk of blocks) {
     if (blk.type === "video" || blk.type === "image") {
       const urls = (blk.urls || []).map((u) => String(u || "").trim()).filter((u) => u.startsWith("http"));
       for (const mediaUrl of urls) {
+        await sendSenderAction(psid, "typing_on", pageToken);
+        await sleep(900);
         const sent = await sendGraphMessage(
           { id: psid },
           { attachment: { type: blk.type, payload: { url: mediaUrl, is_reusable: true } } },
           pageToken,
           "Media-" + blk.type
         );
-        if (!sent) {
-          console.error("[Media Failed] Vérifie que le lien est public et <= 25 Mo :", mediaUrl);
-        }
-        await sleep(1200);
+        if (!sent) return false;
+        await sleep(1100);
       }
     } else if (blk.type === "text" && blk.text) {
+      await sendSenderAction(psid, "typing_on", pageToken);
+      await sleep(900);
       const txt = String(blk.text).replace(/\{prenom\}/gi, firstName);
       await sendGraphMessage({ id: psid }, { text: txt }, pageToken, "Text-Final");
-      await sleep(1200);
+      await sleep(900);
     }
   }
-  informedUsers.add((eventCfg.id || "ev_main") + ":" + psid);
+  await sendSenderAction(psid, "typing_off", pageToken);
+  if (cycleKey) await markProspectInformed(cycleKey, fullName);
+  return true;
+}
+
+async function decideWithGemini({ cfg, eventCfg, text, alreadyInformed, firstName }) {
+  const apiKey = (cfg.geminiApiKey || "").trim();
+  const keywords = (eventCfg.keywords || []).map((k) => String(k).trim().toLowerCase()).filter(Boolean);
+  const lower = String(text || "").trim().toLowerCase();
+  const hasKeyword = keywords.some((kw) => lower.includes(kw));
+
+  // Cas rapide 1 : Remerciement neutre ("ok", "merci", "misaotra")
+  if (/^(ok|okay|d'accord|merci|misaotra|misaotra betsaka|eny|ie)[\s!?.🙏]*$/i.test(lower)) {
+    return {
+      action: "ANSWER_DIRECT",
+      reply: (eventCfg.neutralReplyMessage || "Iza no option mety aminao kokoa? Raha misy fanontaniana ianao dia afaka apetrakao eto amiko eto ihany.").replace(/\{prenom\}/gi, firstName)
+    };
+  }
+
+  // Cas rapide 2 : Intention différée ("miandry vola", "rahampitso aho manao inscription")
+  if (/(miandry vola|rahampitso|amin'ny herinandro|rehefa mahazo vola|manao inscription rahampitso|handoa rahampitso)/i.test(lower)) {
+    return {
+      action: "ESCALATE_WITH_REPLY",
+      category: "Inscription en attente",
+      badge: "⏳ Inscription en attente",
+      reply: (eventCfg.pendingRegistrationReply || "D'accord, Aza adino ny mandefa capture na référence rehefa mandefa frais d'inscription ianao. Mirary soa.").replace(/\{prenom\}/gi, firstName)
+    };
+  }
+
+  if (!apiKey) {
+    if (hasKeyword && !alreadyInformed) return { action: "SEND_SEQUENCE" };
+    if (hasKeyword && alreadyInformed) {
+      return {
+        action: "REMIND_ABOVE",
+        reply: (eventCfg.antiDuplicateMessage || "").replace(/\{prenom\}/gi, firstName)
+      };
+    }
+    return { action: "ESCALATE_SILENT", category: "À répondre", badge: "💬 Message manuel" };
+  }
+
+  const prompt = [
+    "Tu es le routeur intelligent Messenger. Analyse le message du prospect et choisis UNE SEULE action.",
+    "CONSIGNES PRINCIPALES : " + (eventCfg.mainInstruction || ""),
+    "BASE DE CONNAISSANCES PDF : " + (eventCfg.pdfKnowledgeBase || "Aucune"),
+    "PRÉNOM DU PROSPECT : " + firstName,
+    "SÉQUENCE DÉJÀ ENVOYÉE : " + (alreadyInformed ? "OUI" : "NON"),
+    "MOTS-CLÉS : " + keywords.join(", "),
+    "MESSAGE DU PROSPECT : " + JSON.stringify(text),
+    "RÈGLES :",
+    "1. SEND_SEQUENCE : sequence déjà envoyée = NON et le prospect demande des infos ou tape le mot-clé sans question complexe.",
+    "2. REMIND_ABOVE : sequence déjà envoyée = OUI et le prospect renvoie juste le mot-clé ou redemande les infos générales.",
+    "3. ANSWER_DIRECT : le prospect pose une question précise couverte par le PDF (horaires, tarifs, paiement, matériel, replay) ou envoie un remerciement neutre.",
+    "4. ESCALATE_WITH_REPLY : le prospect dit qu'il va payer plus tard / demain -> mets la réponse d'encouragement du PDF dans reply.",
+    "5. ESCALATE_SILENT : demande de tarif ancien participant (66 000 Ar), question personnelle, objection complexe ou info absente du PDF -> laisse reply vide.",
+    "Réponds UNIQUEMENT en JSON valide : {\"action\":\"...\",\"category\":\"...\",\"badge\":\"...\",\"reply\":\"...\"}"
+  ].join("\n");
+
+  try {
+    const model = cfg.geminiModel || "gemini-2.5-flash";
+    const url = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent?key=" + encodeURIComponent(apiKey);
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { temperature: 0.2, responseMimeType: "application/json" }
+      })
+    });
+    const data = await res.json();
+    const raw = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text;
+    if (raw) return JSON.parse(raw);
+  } catch (err) {
+    console.error("[Gemini Error]", err.message);
+  }
+  return { action: "ESCALATE_SILENT", category: "À répondre", badge: "💬 À vérifier" };
 }
 
 app.get('/', (req, res) => {
   res.status(200).json({
     status: 'online',
+    version: '2.5-autonomous',
     firestoreSync: Boolean(FIREBASE_PROJECT_ID && FIREBASE_API_KEY),
     lastConfigSync: lastConfigSyncIso
   });
+});
+
+// Scanner la boîte de réception via Graph API
+app.post('/api/scan-inbox', async (req, res) => {
+  try {
+    const cfg = await getLiveConfig();
+    const eventCfg = resolveActiveEvent(cfg);
+    const activePages = (cfg.pages || []).filter((p) => p.active && p.accessToken && p.pageId);
+    const results = [];
+    for (const p of activePages) {
+      const url = GRAPH_API + "/" + encodeURIComponent(p.pageId) + "/conversations?fields=participants,unread_count,updated_time,messages.limit(3){message,from,created_time}&limit=25&access_token=" + encodeURIComponent(p.accessToken);
+      const r = await fetch(url);
+      const data = await r.json();
+      for (const conv of (data.data || [])) {
+        const prospect = ((conv.participants && conv.participants.data) || []).find((u) => u.id !== p.pageId);
+        const lastMsg = (conv.messages && conv.messages.data && conv.messages.data[0]) || {};
+        if (!prospect) continue;
+        const cycleKey = (eventCfg.eventCycleId || eventCfg.id || "ev") + ":" + prospect.id;
+        const informed = await getFirestoreProspectState(cycleKey);
+        results.push({
+          pageName: p.name,
+          psid: prospect.id,
+          name: prospect.name || "Prospect",
+          unreadCount: conv.unread_count || 0,
+          lastMessage: lastMsg.message || "[Média]",
+          sequenceSent: informed
+        });
+      }
+    }
+    res.json({ ok: true, conversations: results });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
 });
 
 app.get('/webhook/meta', async (req, res) => {
@@ -265,12 +499,12 @@ app.post('/webhook/meta', async (req, res) => {
 
   const cfg = await getLiveConfig();
   if (cfg.botEnabled === false) return;
-  const eventCfg = cfg.eventConfig || {};
+  const eventCfg = resolveActiveEvent(cfg);
   const keywords = (eventCfg.keywords || []).map((k) => String(k).trim().toLowerCase()).filter(Boolean);
 
   for (const entry of body.entry || []) {
     const pageId = entry.id;
-    const pageObj = (cfg.pages || []).find((p) => p.pageId === pageId) || (cfg.pages || [])[0];
+    const pageObj = (cfg.pages || []).find((p) => p.pageId === pageId);
     if (!pageObj || !pageObj.active || !pageObj.accessToken) continue;
     const token = pageObj.accessToken;
 
@@ -279,16 +513,9 @@ app.post('/webhook/meta', async (req, res) => {
       if (change.field === 'feed' && change.value && change.value.item === 'comment' && change.value.verb === 'add') {
         const val = change.value;
         const senderId = val.from && val.from.id;
-        console.log("[Commentaire reçu] page=" + pageId + " from=" + senderId + " (" + ((val.from && val.from.name) || "Inconnu") + ") msg=" + JSON.stringify(val.message || ""));
-        if (!senderId || senderId === pageId) {
-          console.log("[Commentaire ignoré] Publié par la Page elle-même.");
-          continue;
-        }
+        if (!senderId || senderId === pageId) continue;
         const msg = String(val.message || "");
-        if (keywords.length && !keywords.some((kw) => msg.toLowerCase().includes(kw))) {
-          console.log("[Commentaire ignoré] Aucun mot-clé détecté.");
-          continue;
-        }
+        if (keywords.length && !keywords.some((kw) => msg.toLowerCase().includes(kw))) continue;
         const firstName = ((val.from && val.from.name) || "Ami(e)").split(" ")[0];
         const pubReply = String(eventCfg.publicCommentReply || "").replace(/\{prenom\}/gi, firstName);
         if (eventCfg.enablePublicCommentReply !== false && pubReply) {
@@ -296,7 +523,7 @@ app.post('/webhook/meta', async (req, res) => {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ message: pubReply })
-          }).catch((e) => console.error("[Comment Reply Error]", e.message));
+          }).catch(() => {});
         }
         const intro = String(eventCfg.firstPrivateMessage || "").replace(/\{prenom\}/gi, firstName);
         const qrLabel = String(eventCfg.quickReplyLabel || "Recevoir la suite ✨").slice(0, 20);
@@ -312,42 +539,42 @@ app.post('/webhook/meta', async (req, res) => {
       }
     }
 
-    // 2. Messages privés Messenger
+    // 2. Messages privés & Echoes Meta Business Suite
     for (const event of entry.messaging || []) {
       const senderId = event.sender && event.sender.id;
       const recipientId = event.recipient && event.recipient.id;
 
       if (event.message && event.message.is_echo) {
-        if (recipientId && cfg.humanTakeover && !event.message.app_id) {
-          pausedSubscribers.add(recipientId);
+        if (recipientId && recipientId !== pageId) {
+          const cycleKey = (eventCfg.eventCycleId || eventCfg.id || "ev") + ":" + recipientId;
+          const already = await getFirestoreProspectState(cycleKey);
+          if (!already && !echoAttemptedUsers.has(cycleKey)) {
+            echoAttemptedUsers.add(cycleKey);
+            const prof = await getSubscriberProfile(recipientId, token);
+            await sendCompleteSequence({ psid: recipientId, firstName: prof.firstName, fullName: prof.fullName, eventCfg, pageToken: token, includeFirstMessage: true, cycleKey });
+          }
         }
         continue;
       }
 
-      if (event.delivery && senderId && pendingCommentReplies.has(senderId)) {
-        pendingCommentReplies.delete(senderId);
-        const prof = await getSubscriberProfile(senderId, token);
-        await sendCompleteSequence({ psid: senderId, firstName: prof.firstName, eventCfg, pageToken: token, includeFirstMessage: false });
-        continue;
-      }
-
-      if (!senderId || (!event.message && !event.postback)) continue;
+      if (!senderId || senderId === pageId || (!event.message && !event.postback)) continue;
 
       const text = (event.message && event.message.text) || (event.postback && event.postback.title) || "";
       const attachments = (event.message && event.message.attachments) || [];
       const profile = await getSubscriberProfile(senderId, token);
+      const cycleKey = (eventCfg.eventCycleId || eventCfg.id || "ev") + ":" + senderId;
+      const alreadyInformed = await getFirestoreProspectState(cycleKey);
 
       if (pendingCommentReplies.has(senderId) || (event.message && event.message.quick_reply && event.message.quick_reply.payload === "MOONLIGHT_CONTINUE_SEQ")) {
         pendingCommentReplies.delete(senderId);
-        await sendCompleteSequence({ psid: senderId, firstName: profile.firstName, eventCfg, pageToken: token, includeFirstMessage: false });
+        await sendCompleteSequence({ psid: senderId, firstName: profile.firstName, fullName: profile.fullName, eventCfg, pageToken: token, includeFirstMessage: false, cycleKey });
         continue;
       }
 
-      // MODE SILENCIEUX : Preuve de paiement / référence -> Firestore À répondre SANS réponse auto
+      // Preuve de paiement / image -> Mode silencieux (pas de mark_seen pour garder Non lu)
       const pay = detectPayment(text, attachments);
       if (pay.isPayment) {
         pausedSubscribers.add(senderId);
-        console.log("[Mode Silencieux] Preuve détectée pour " + profile.fullName + " (" + pay.reference + ")");
         await pushUrgentToFirestore({
           subscriberName: profile.fullName,
           category: pay.category,
@@ -361,17 +588,34 @@ app.post('/webhook/meta', async (req, res) => {
 
       if (cfg.humanTakeover && pausedSubscribers.has(senderId)) continue;
 
-      if (keywords.some((kw) => text.toLowerCase().includes(kw))) {
-        const subKey = (eventCfg.id || "ev_main") + ":" + senderId;
-        if (cfg.antiRedundancy && informedUsers.has(subKey)) {
-          const dupMsg = String(eventCfg.antiDuplicateMessage || "").replace(/\{prenom\}/gi, profile.firstName);
-          if (dupMsg) await sendGraphMessage({ id: senderId }, { text: dupMsg }, token, "Anti-Duplicate");
-          continue;
+      const decision = await decideWithGemini({ cfg, eventCfg, text, alreadyInformed, firstName: profile.firstName });
+      if (decision.action === "SEND_SEQUENCE") {
+        await sendCompleteSequence({ psid: senderId, firstName: profile.firstName, fullName: profile.fullName, eventCfg, pageToken: token, includeFirstMessage: true, cycleKey });
+      } else if (decision.action === "REMIND_ABOVE" || decision.action === "ANSWER_DIRECT") {
+        await sendSenderAction(senderId, "mark_seen", token);
+        await sendSenderAction(senderId, "typing_on", token);
+        await sleep(1100);
+        if (decision.reply) await sendGraphMessage({ id: senderId }, { text: decision.reply }, token, "AI-Reply");
+        await sendSenderAction(senderId, "typing_off", token);
+      } else {
+        // ESCALATE_WITH_REPLY ou ESCALATE_SILENT : pas de mark_seen -> reste en Non lu dans Messenger
+        if (decision.action === "ESCALATE_WITH_REPLY" && decision.reply) {
+          await sendSenderAction(senderId, "typing_on", token);
+          await sleep(1000);
+          await sendGraphMessage({ id: senderId }, { text: decision.reply }, token, "Pending-Reg-Reply");
+          await sendSenderAction(senderId, "typing_off", token);
         }
-        await sendCompleteSequence({ psid: senderId, firstName: profile.firstName, eventCfg, pageToken: token, includeFirstMessage: true });
+        await pushUrgentToFirestore({
+          subscriberName: profile.fullName,
+          category: decision.category || "À répondre",
+          badge: decision.badge || "💬 Intervention humaine",
+          messagePreview: text || "[Message à vérifier]",
+          reference: "À vérifier",
+          time: new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })
+        });
       }
     }
   }
 });
 
-app.listen(PORT, () => console.log("🌙 Moonlight Messenger Webhook (Live-Sync Firestore) actif sur le port " + PORT));
+app.listen(PORT, () => console.log("🌙 Moonlight Autonomous Bot v2.5 actif sur le port " + PORT));
