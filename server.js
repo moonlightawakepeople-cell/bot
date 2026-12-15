@@ -1,7 +1,6 @@
 /**
- * Moonlight Messenger Bot v2.5 — Serveur Webhook Autonome (Routeur IA Gemini + Echoes + Live-Sync Firestore)
- * Node.js 18+ • Dépendance unique : express
- * Lit automatiquement tes dernières modifications dans Firebase Firestore.
+ * Moonlight Messenger Bot v2.7 — Serveur Webhook Autonome
+ * Analyse sémantique du message • Lecture de l'historique réel Meta Graph API • Rythme humain • Anti-rafale • Verrou anti-doublon
  */
 const express = require('express');
 const app = express();
@@ -166,8 +165,11 @@ const FALLBACK_CONFIG = {
 
 const pausedSubscribers = new Set();
 const informedUsers = new Set();
+const sendingLocks = new Set();
 const echoAttemptedUsers = new Set();
 const pendingCommentReplies = new Map();
+const messageBuffers = new Map();
+const localHistory = new Map();
 
 let cachedConfig = FALLBACK_CONFIG;
 let lastConfigFetchMs = 0;
@@ -175,6 +177,41 @@ let lastConfigSyncIso = null;
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function randomBetween(min, max) {
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+function computeTypingDelayMs(text) {
+  const len = String(text || "").length;
+  return Math.min(7000, Math.max(3000, 2400 + len * 20));
+}
+
+function pushLocalHistory(psid, role, text) {
+  const list = localHistory.get(psid) || [];
+  list.push({ role, text: String(text || "").slice(0, 450) });
+  if (list.length > 12) list.shift();
+  localHistory.set(psid, list);
+}
+
+async function fetchConversationContext(pageId, psid, pageToken) {
+  try {
+    const url = GRAPH_API + "/" + encodeURIComponent(pageId) + "/conversations?user_id=" + encodeURIComponent(psid) + "&fields=messages.limit(10){message,from,created_time}&access_token=" + encodeURIComponent(pageToken);
+    const res = await fetch(url);
+    const data = await res.json();
+    const msgs = data && data.data && data.data[0] && data.data[0].messages && data.data[0].messages.data;
+    if (Array.isArray(msgs) && msgs.length > 0) {
+      return msgs
+        .slice()
+        .reverse()
+        .map((m) => ((m.from && m.from.id === pageId) ? "Page/Bot: " : "Prospect: ") + (m.message || "[Média/Pièce jointe]"))
+        .join("\n");
+    }
+  } catch (_) {}
+  const fallback = localHistory.get(psid) || [];
+  if (!fallback.length) return "Aucun échange précédent.";
+  return fallback.map((m) => (m.role === "user" ? "Prospect: " : "Page/Bot: ") + m.text).join("\n");
 }
 
 function resolveActiveEvent(cfg) {
@@ -269,12 +306,54 @@ async function pushUrgentToFirestore(item) {
   }
 }
 
+function levenshtein(a, b) {
+  const m = a.length, n = b.length;
+  if (!m) return n; if (!n) return m;
+  const dp = Array.from({ length: m + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= n; j++) dp[0][j] = j;
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      dp[i][j] = a[i - 1] === b[j - 1]
+        ? dp[i - 1][j - 1]
+        : 1 + Math.min(dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1]);
+    }
+  }
+  return dp[m][n];
+}
+
+// Vérifie si le message est un mot-clé seul (ou avec faute légère) vs une phrase/question complète
+function analyzeKeywordIntent(text, keywords) {
+  const cleanWords = String(text || "").toLowerCase().replace(/[^a-z0-9àâäéèêëîïôöùûüç_-]+/gi, " ").split(/\s+/).filter(Boolean);
+  let matchedKeyword = false;
+  for (const rawKw of keywords) {
+    const kw = String(rawKw || "").trim().toLowerCase();
+    if (!kw) continue;
+    const maxTypos = kw.length >= 7 ? 2 : kw.length >= 4 ? 1 : 0;
+    for (const w of cleanWords) {
+      if (w === kw || (maxTypos > 0 && Math.abs(w.length - kw.length) <= maxTypos && levenshtein(w, kw) <= maxTypos)) {
+        matchedKeyword = true;
+        break;
+      }
+    }
+    if (matchedKeyword) break;
+  }
+  // Considéré comme mot-clé direct uniquement si le message est très court (<= 3 mots, ex: "MONEYFEST" ou "info moneyfest")
+  const isShortKeywordOnly = matchedKeyword && cleanWords.length <= 3;
+  return { matchedKeyword, isShortKeywordOnly };
+}
+
+function isSimpleGreetingOnly(text) {
+  const clean = String(text || "").trim().toLowerCase().replace(/[!?.🙏👋😊✨,]+/g, "").trim();
+  return /^(salama|salama tompoko|bonjour|bonsoir|namaste|namasté|hello|hi|coucou|manao ahoana|akory|salut)$/.test(clean);
+}
+
 function detectPayment(text, attachments) {
   const clean = String(text || '').trim();
   const hasImage = Array.isArray(attachments) && attachments.some((a) => a && a.type === "image");
   const refMatch = clean.match(/\b(ref[\s:-]*[a-z0-9-]{4,}|[a-z0-9]{2,4}-\d{5,}|\d{8,14})\b/i);
-  const hasWords = /(mvola|orange\s*money|airtel|pay[eé]|paiement|virement|transfert|transac|capture|re[çc]u|r[eé]f[eé]rence|r[eé]f\b|confirmation|\bar\b|ariary)/i.test(clean);
-  if (hasImage || hasWords || Boolean(refMatch)) {
+  const isQuestionAskingNumber = /(numero|numéro|laharana|avereno|alefa|mbola tsy|ohatrinona|firy|ahoana)/i.test(clean);
+  const hasProofWords = /(vita ny transfert|vita ny paiement|voaloha|efa nandefa|capture|re[çc]u|r[eé]f[eé]rence|r[eé]f\b|transaction)/i.test(clean);
+  if (hasImage || (!isQuestionAskingNumber && (hasProofWords || Boolean(refMatch)))) {
     return {
       isPayment: true,
       category: hasImage || refMatch ? "Captures & Paiements" : "Confirmations",
@@ -328,94 +407,120 @@ async function sendGraphMessage(recipient, message, pageToken, label) {
   }
 }
 
-async function sendCompleteSequence({ psid, firstName, fullName, eventCfg, pageToken, includeFirstMessage, cycleKey }) {
+async function sendHumanTimedText(psid, text, pageToken, label) {
+  if (!text || !String(text).trim()) return null;
   await sendSenderAction(psid, "mark_seen", pageToken);
-  if (includeFirstMessage && eventCfg.firstPrivateMessage) {
-    await sendSenderAction(psid, "typing_on", pageToken);
-    await sleep(900);
-    const intro = String(eventCfg.firstPrivateMessage).replace(/\{prenom\}/gi, firstName);
-    const firstSent = await sendGraphMessage({ id: psid }, { text: intro }, pageToken, "1-Intro");
-    if (!firstSent) return false;
-    await sleep(1100);
-  }
-  const blocks = Array.isArray(eventCfg.blocks) ? eventCfg.blocks : [];
-  for (const blk of blocks) {
-    if (blk.type === "video" || blk.type === "image") {
-      const urls = (blk.urls || []).map((u) => String(u || "").trim()).filter((u) => u.startsWith("http"));
-      for (const mediaUrl of urls) {
-        await sendSenderAction(psid, "typing_on", pageToken);
-        await sleep(900);
-        const sent = await sendGraphMessage(
-          { id: psid },
-          { attachment: { type: blk.type, payload: { url: mediaUrl, is_reusable: true } } },
-          pageToken,
-          "Media-" + blk.type
-        );
-        if (!sent) return false;
-        await sleep(1100);
-      }
-    } else if (blk.type === "text" && blk.text) {
-      await sendSenderAction(psid, "typing_on", pageToken);
-      await sleep(900);
-      const txt = String(blk.text).replace(/\{prenom\}/gi, firstName);
-      await sendGraphMessage({ id: psid }, { text: txt }, pageToken, "Text-Final");
-      await sleep(900);
-    }
-  }
+  await sleep(randomBetween(2200, 3500)); // Temps de lecture posé
+  await sendSenderAction(psid, "typing_on", pageToken);
+  await sleep(computeTypingDelayMs(text)); // Temps d'écriture humain
+  const res = await sendGraphMessage({ id: psid }, { text: String(text).trim() }, pageToken, label);
   await sendSenderAction(psid, "typing_off", pageToken);
-  if (cycleKey) await markProspectInformed(cycleKey, fullName);
-  return true;
+  pushLocalHistory(psid, "bot", text);
+  return res;
 }
 
-async function decideWithGemini({ cfg, eventCfg, text, alreadyInformed, firstName }) {
-  const apiKey = (cfg.geminiApiKey || "").trim();
-  const keywords = (eventCfg.keywords || []).map((k) => String(k).trim().toLowerCase()).filter(Boolean);
-  const lower = String(text || "").trim().toLowerCase();
-  const hasKeyword = keywords.some((kw) => lower.includes(kw));
+async function sendCompleteSequence({ psid, firstName, fullName, eventCfg, pageToken, includeFirstMessage, cycleKey }) {
+  if (sendingLocks.has(cycleKey) || informedUsers.has(cycleKey)) {
+    return false;
+  }
+  sendingLocks.add(cycleKey);
+  await markProspectInformed(cycleKey, fullName);
+  try {
+    await sendSenderAction(psid, "mark_seen", pageToken);
+    await sleep(randomBetween(2200, 3500));
+    if (includeFirstMessage && eventCfg.firstPrivateMessage) {
+      const intro = String(eventCfg.firstPrivateMessage).replace(/\{prenom\}/gi, firstName);
+      await sendSenderAction(psid, "typing_on", pageToken);
+      await sleep(randomBetween(3000, 4500));
+      const firstSent = await sendGraphMessage({ id: psid }, { text: intro }, pageToken, "1-Intro");
+      if (!firstSent) return false;
+      pushLocalHistory(psid, "bot", intro);
+      await sleep(randomBetween(1800, 2600));
+    }
+    const blocks = Array.isArray(eventCfg.blocks) ? eventCfg.blocks : [];
+    for (const blk of blocks) {
+      if (blk.type === "video" || blk.type === "image") {
+        const urls = (blk.urls || []).map((u) => String(u || "").trim()).filter((u) => u.startsWith("http"));
+        for (const mediaUrl of urls) {
+          await sendSenderAction(psid, "typing_on", pageToken);
+          await sleep(randomBetween(1800, 2800));
+          const sent = await sendGraphMessage(
+            { id: psid },
+            { attachment: { type: blk.type, payload: { url: mediaUrl, is_reusable: true } } },
+            pageToken,
+            "Media-" + blk.type
+          );
+          if (!sent) return false;
+          await sleep(randomBetween(1600, 2400));
+        }
+      } else if (blk.type === "text" && blk.text) {
+        const txt = String(blk.text).replace(/\{prenom\}/gi, firstName);
+        await sendSenderAction(psid, "typing_on", pageToken);
+        await sleep(randomBetween(2500, 3800));
+        await sendGraphMessage({ id: psid }, { text: txt }, pageToken, "Text-Final");
+        pushLocalHistory(psid, "bot", txt);
+        await sleep(1200);
+      }
+    }
+    await sendSenderAction(psid, "typing_off", pageToken);
+    return true;
+  } finally {
+    sendingLocks.delete(cycleKey);
+  }
+}
 
-  // Cas rapide 1 : Remerciement neutre ("ok", "merci", "misaotra")
-  if (/^(ok|okay|d'accord|merci|misaotra|misaotra betsaka|eny|ie)[\s!?.🙏]*$/i.test(lower)) {
+async function decideWithGemini({ cfg, eventCfg, text, alreadyInformed, firstName, historyText }) {
+  const apiKey = (cfg.geminiApiKey || "").trim();
+  const keywords = (eventCfg.keywords || []).map((k) => String(k).trim()).filter(Boolean);
+  const lower = String(text || "").trim().toLowerCase();
+
+  // 1. Salutation simple ("Salama", "Bonjour", "Namasté" seul) -> Salutation uniquement
+  if (isSimpleGreetingOnly(text)) {
     return {
       action: "ANSWER_DIRECT",
-      reply: (eventCfg.neutralReplyMessage || "Iza no option mety aminao kokoa? Raha misy fanontaniana ianao dia afaka apetrakao eto amiko eto ihany.").replace(/\{prenom\}/gi, firstName)
+      reply: "Salama " + firstName + " ! Namasté 🙏"
     };
   }
 
-  // Cas rapide 2 : Intention différée ("miandry vola", "rahampitso aho manao inscription")
+  // 2. Intention différée ("miandry vola", "rahampitso aho manao inscription")
   if (/(miandry vola|rahampitso|amin'ny herinandro|rehefa mahazo vola|manao inscription rahampitso|handoa rahampitso)/i.test(lower)) {
     return {
       action: "ESCALATE_WITH_REPLY",
-      category: "Inscription en attente",
+      category: "Inscriptions en attente",
       badge: "⏳ Inscription en attente",
       reply: (eventCfg.pendingRegistrationReply || "D'accord, Aza adino ny mandefa capture na référence rehefa mandefa frais d'inscription ianao. Mirary soa.").replace(/\{prenom\}/gi, firstName)
     };
   }
 
+  const kwInfo = analyzeKeywordIntent(text, keywords);
+
+  // Mot-clé court envoyé seul (ex: "MONEYFEST" ou "MONYFEST")
+  if (kwInfo.isShortKeywordOnly) {
+    if (!alreadyInformed) return { action: "SEND_SEQUENCE" };
+    return {
+      action: "REMIND_ABOVE",
+      reply: (eventCfg.antiDuplicateMessage || "").replace(/\{prenom\}/gi, firstName)
+    };
+  }
+
   if (!apiKey) {
-    if (hasKeyword && !alreadyInformed) return { action: "SEND_SEQUENCE" };
-    if (hasKeyword && alreadyInformed) {
-      return {
-        action: "REMIND_ABOVE",
-        reply: (eventCfg.antiDuplicateMessage || "").replace(/\{prenom\}/gi, firstName)
-      };
-    }
     return { action: "ESCALATE_SILENT", category: "À répondre", badge: "💬 Message manuel" };
   }
 
   const prompt = [
-    "Tu es le routeur intelligent Messenger. Analyse le message du prospect et choisis UNE SEULE action.",
+    "Tu es le cerveau conversationnel d'un assistant Messenger humain et posé. Analyse le sens réel du message du prospect ET l'historique de conversation avant de décider.",
     "CONSIGNES PRINCIPALES : " + (eventCfg.mainInstruction || ""),
     "BASE DE CONNAISSANCES PDF : " + (eventCfg.pdfKnowledgeBase || "Aucune"),
     "PRÉNOM DU PROSPECT : " + firstName,
     "SÉQUENCE DÉJÀ ENVOYÉE : " + (alreadyInformed ? "OUI" : "NON"),
-    "MOTS-CLÉS : " + keywords.join(", "),
-    "MESSAGE DU PROSPECT : " + JSON.stringify(text),
-    "RÈGLES :",
-    "1. SEND_SEQUENCE : sequence déjà envoyée = NON et le prospect demande des infos ou tape le mot-clé sans question complexe.",
-    "2. REMIND_ABOVE : sequence déjà envoyée = OUI et le prospect renvoie juste le mot-clé ou redemande les infos générales.",
-    "3. ANSWER_DIRECT : le prospect pose une question précise couverte par le PDF (horaires, tarifs, paiement, matériel, replay) ou envoie un remerciement neutre.",
-    "4. ESCALATE_WITH_REPLY : le prospect dit qu'il va payer plus tard / demain -> mets la réponse d'encouragement du PDF dans reply.",
-    "5. ESCALATE_SILENT : demande de tarif ancien participant (66 000 Ar), question personnelle, objection complexe ou info absente du PDF -> laisse reply vide.",
+    "HISTORIQUE RÉCENT DE LA CONVERSATION :\n" + historyText,
+    "NOUVEAU MESSAGE DU PROSPECT : " + JSON.stringify(text),
+    "RÈGLES STRICTES :",
+    "1. SEND_SEQUENCE : UNIQUEMENT si séquence déjà envoyée = NON ET le prospect demande explicitement les infos générales du programme sans poser une question spécifique.",
+    "2. REMIND_ABOVE : séquence déjà envoyée = OUI ET le prospect redemande uniquement les infos générales déjà envoyées -> invite-le gentiment à regarder les infos et la vidéo juste au-dessus.",
+    "3. ANSWER_DIRECT : le prospect pose une question précise couverte par le PDF (ex: demander le numéro MVola/Mobile Money et Anarana misoratra aminy : Valisoa Tiavina Léonard, le matériel requis cahier/stylo/casque ou écouteurs, les horaires, les tarifs, l'acompte 30 000 Ar, le replay) OU envoie un remerciement/accord court cohérent avec l'historique. Réponds naturellement en fonction de son message, sans jamais boucler mécaniquement. Utilise toujours le mot paiement (jamais Fandoavana), Expérience Vibratoire (jamais traikefa vibratoire), et Ianao (jamais Enao).",
+    "4. ESCALATE_WITH_REPLY : le prospect dit qu'il va payer plus tard / demain -> mets la réponse d'encouragement dans reply.",
+    "5. ESCALATE_SILENT : message hors-sujet, problème personnel ou demande d'aide personnelle (ex: afaka ampianao ve za?, manana olana za), demande de tarif ancien participant (66 000 Ar), objection complexe ou info absente du PDF -> laisse reply vide.",
     "Réponds UNIQUEMENT en JSON valide : {\"action\":\"...\",\"category\":\"...\",\"badge\":\"...\",\"reply\":\"...\"}"
   ].join("\n");
 
@@ -427,7 +532,7 @@ async function decideWithGemini({ cfg, eventCfg, text, alreadyInformed, firstNam
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { temperature: 0.2, responseMimeType: "application/json" }
+        generationConfig: { temperature: 0.25, responseMimeType: "application/json" }
       })
     });
     const data = await res.json();
@@ -439,46 +544,70 @@ async function decideWithGemini({ cfg, eventCfg, text, alreadyInformed, firstNam
   return { action: "ESCALATE_SILENT", category: "À répondre", badge: "💬 À vérifier" };
 }
 
+async function processBufferedMessages({ pageId, senderId, token }) {
+  const bufKey = pageId + ":" + senderId;
+  const entry = messageBuffers.get(bufKey);
+  if (!entry) return;
+  messageBuffers.delete(bufKey);
+
+  const combinedText = entry.texts.join("\n").trim();
+  const hasAttachments = entry.hasAttachments;
+  if (!combinedText && !hasAttachments) return;
+
+  const cfg = await getLiveConfig();
+  if (cfg.botEnabled === false) return;
+  const eventCfg = resolveActiveEvent(cfg);
+  const profile = await getSubscriberProfile(senderId, token);
+  const cycleKey = (eventCfg.eventCycleId || eventCfg.id || "ev") + ":" + senderId;
+  const alreadyInformed = await getFirestoreProspectState(cycleKey);
+
+  pushLocalHistory(senderId, "user", combinedText || "[Pièce jointe]");
+
+  const pay = detectPayment(combinedText, hasAttachments ? [{ type: "image" }] : []);
+  if (pay.isPayment) {
+    pausedSubscribers.add(senderId);
+    await pushUrgentToFirestore({
+      subscriberName: profile.fullName,
+      category: pay.category,
+      badge: pay.badge,
+      messagePreview: pay.preview,
+      reference: pay.reference,
+      time: new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })
+    });
+    return;
+  }
+
+  if (cfg.humanTakeover && pausedSubscribers.has(senderId)) return;
+
+  const historyText = await fetchConversationContext(pageId, senderId, token);
+  const decision = await decideWithGemini({ cfg, eventCfg, text: combinedText, alreadyInformed, firstName: profile.firstName, historyText });
+
+  if (decision.action === "SEND_SEQUENCE") {
+    await sendCompleteSequence({ psid: senderId, firstName: profile.firstName, fullName: profile.fullName, eventCfg, pageToken: token, includeFirstMessage: true, cycleKey });
+  } else if (decision.action === "REMIND_ABOVE" || decision.action === "ANSWER_DIRECT") {
+    if (decision.reply) await sendHumanTimedText(senderId, decision.reply, token, "AI-Reply");
+  } else {
+    if (decision.action === "ESCALATE_WITH_REPLY" && decision.reply) {
+      await sendHumanTimedText(senderId, decision.reply, token, "Pending-Reg-Reply");
+    }
+    await pushUrgentToFirestore({
+      subscriberName: profile.fullName,
+      category: decision.category || "À répondre",
+      badge: decision.badge || "💬 Intervention humaine",
+      messagePreview: combinedText || "[Message à vérifier]",
+      reference: "À vérifier",
+      time: new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })
+    });
+  }
+}
+
 app.get('/', (req, res) => {
   res.status(200).json({
     status: 'online',
-    version: '2.5-autonomous',
+    version: '2.7-semantic-human',
     firestoreSync: Boolean(FIREBASE_PROJECT_ID && FIREBASE_API_KEY),
     lastConfigSync: lastConfigSyncIso
   });
-});
-
-// Scanner la boîte de réception via Graph API
-app.post('/api/scan-inbox', async (req, res) => {
-  try {
-    const cfg = await getLiveConfig();
-    const eventCfg = resolveActiveEvent(cfg);
-    const activePages = (cfg.pages || []).filter((p) => p.active && p.accessToken && p.pageId);
-    const results = [];
-    for (const p of activePages) {
-      const url = GRAPH_API + "/" + encodeURIComponent(p.pageId) + "/conversations?fields=participants,unread_count,updated_time,messages.limit(3){message,from,created_time}&limit=25&access_token=" + encodeURIComponent(p.accessToken);
-      const r = await fetch(url);
-      const data = await r.json();
-      for (const conv of (data.data || [])) {
-        const prospect = ((conv.participants && conv.participants.data) || []).find((u) => u.id !== p.pageId);
-        const lastMsg = (conv.messages && conv.messages.data && conv.messages.data[0]) || {};
-        if (!prospect) continue;
-        const cycleKey = (eventCfg.eventCycleId || eventCfg.id || "ev") + ":" + prospect.id;
-        const informed = await getFirestoreProspectState(cycleKey);
-        results.push({
-          pageName: p.name,
-          psid: prospect.id,
-          name: prospect.name || "Prospect",
-          unreadCount: conv.unread_count || 0,
-          lastMessage: lastMsg.message || "[Média]",
-          sequenceSent: informed
-        });
-      }
-    }
-    res.json({ ok: true, conversations: results });
-  } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
-  }
 });
 
 app.get('/webhook/meta', async (req, res) => {
@@ -500,7 +629,7 @@ app.post('/webhook/meta', async (req, res) => {
   const cfg = await getLiveConfig();
   if (cfg.botEnabled === false) return;
   const eventCfg = resolveActiveEvent(cfg);
-  const keywords = (eventCfg.keywords || []).map((k) => String(k).trim().toLowerCase()).filter(Boolean);
+  const keywords = (eventCfg.keywords || []).map((k) => String(k).trim()).filter(Boolean);
 
   for (const entry of body.entry || []) {
     const pageId = entry.id;
@@ -515,7 +644,8 @@ app.post('/webhook/meta', async (req, res) => {
         const senderId = val.from && val.from.id;
         if (!senderId || senderId === pageId) continue;
         const msg = String(val.message || "");
-        if (keywords.length && !keywords.some((kw) => msg.toLowerCase().includes(kw))) continue;
+        const kwInfo = analyzeKeywordIntent(msg, keywords);
+        if (keywords.length && !kwInfo.matchedKeyword) continue;
         const firstName = ((val.from && val.from.name) || "Ami(e)").split(" ")[0];
         const pubReply = String(eventCfg.publicCommentReply || "").replace(/\{prenom\}/gi, firstName);
         if (eventCfg.enablePublicCommentReply !== false && pubReply) {
@@ -545,10 +675,10 @@ app.post('/webhook/meta', async (req, res) => {
       const recipientId = event.recipient && event.recipient.id;
 
       if (event.message && event.message.is_echo) {
-        if (recipientId && recipientId !== pageId) {
+        if (recipientId && recipientId !== pageId && !event.message.app_id) {
           const cycleKey = (eventCfg.eventCycleId || eventCfg.id || "ev") + ":" + recipientId;
           const already = await getFirestoreProspectState(cycleKey);
-          if (!already && !echoAttemptedUsers.has(cycleKey)) {
+          if (!already && !echoAttemptedUsers.has(cycleKey) && !sendingLocks.has(cycleKey)) {
             echoAttemptedUsers.add(cycleKey);
             const prof = await getSubscriberProfile(recipientId, token);
             await sendCompleteSequence({ psid: recipientId, firstName: prof.firstName, fullName: prof.fullName, eventCfg, pageToken: token, includeFirstMessage: true, cycleKey });
@@ -561,61 +691,33 @@ app.post('/webhook/meta', async (req, res) => {
 
       const text = (event.message && event.message.text) || (event.postback && event.postback.title) || "";
       const attachments = (event.message && event.message.attachments) || [];
-      const profile = await getSubscriberProfile(senderId, token);
-      const cycleKey = (eventCfg.eventCycleId || eventCfg.id || "ev") + ":" + senderId;
-      const alreadyInformed = await getFirestoreProspectState(cycleKey);
 
       if (pendingCommentReplies.has(senderId) || (event.message && event.message.quick_reply && event.message.quick_reply.payload === "MOONLIGHT_CONTINUE_SEQ")) {
         pendingCommentReplies.delete(senderId);
+        const profile = await getSubscriberProfile(senderId, token);
+        const cycleKey = (eventCfg.eventCycleId || eventCfg.id || "ev") + ":" + senderId;
         await sendCompleteSequence({ psid: senderId, firstName: profile.firstName, fullName: profile.fullName, eventCfg, pageToken: token, includeFirstMessage: false, cycleKey });
         continue;
       }
 
-      // Preuve de paiement / image -> Mode silencieux (pas de mark_seen pour garder Non lu)
-      const pay = detectPayment(text, attachments);
-      if (pay.isPayment) {
-        pausedSubscribers.add(senderId);
-        await pushUrgentToFirestore({
-          subscriberName: profile.fullName,
-          category: pay.category,
-          badge: pay.badge,
-          messagePreview: pay.preview,
-          reference: pay.reference,
-          time: new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })
-        });
-        continue;
-      }
-
-      if (cfg.humanTakeover && pausedSubscribers.has(senderId)) continue;
-
-      const decision = await decideWithGemini({ cfg, eventCfg, text, alreadyInformed, firstName: profile.firstName });
-      if (decision.action === "SEND_SEQUENCE") {
-        await sendCompleteSequence({ psid: senderId, firstName: profile.firstName, fullName: profile.fullName, eventCfg, pageToken: token, includeFirstMessage: true, cycleKey });
-      } else if (decision.action === "REMIND_ABOVE" || decision.action === "ANSWER_DIRECT") {
-        await sendSenderAction(senderId, "mark_seen", token);
-        await sendSenderAction(senderId, "typing_on", token);
-        await sleep(1100);
-        if (decision.reply) await sendGraphMessage({ id: senderId }, { text: decision.reply }, token, "AI-Reply");
-        await sendSenderAction(senderId, "typing_off", token);
+      // Regroupement anti-rafale (fenêtre de 5 secondes avant lecture + écriture humaine)
+      const bufKey = pageId + ":" + senderId;
+      const existing = messageBuffers.get(bufKey);
+      if (existing) {
+        clearTimeout(existing.timer);
+        if (text) existing.texts.push(text);
+        if (attachments.length > 0) existing.hasAttachments = true;
+        existing.timer = setTimeout(() => processBufferedMessages({ pageId, senderId, token }), 5000);
       } else {
-        // ESCALATE_WITH_REPLY ou ESCALATE_SILENT : pas de mark_seen -> reste en Non lu dans Messenger
-        if (decision.action === "ESCALATE_WITH_REPLY" && decision.reply) {
-          await sendSenderAction(senderId, "typing_on", token);
-          await sleep(1000);
-          await sendGraphMessage({ id: senderId }, { text: decision.reply }, token, "Pending-Reg-Reply");
-          await sendSenderAction(senderId, "typing_off", token);
-        }
-        await pushUrgentToFirestore({
-          subscriberName: profile.fullName,
-          category: decision.category || "À répondre",
-          badge: decision.badge || "💬 Intervention humaine",
-          messagePreview: text || "[Message à vérifier]",
-          reference: "À vérifier",
-          time: new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })
+        const timer = setTimeout(() => processBufferedMessages({ pageId, senderId, token }), 5000);
+        messageBuffers.set(bufKey, {
+          texts: text ? [text] : [],
+          hasAttachments: attachments.length > 0,
+          timer
         });
       }
     }
   }
 });
 
-app.listen(PORT, () => console.log("🌙 Moonlight Autonomous Bot v2.5 actif sur le port " + PORT));
+app.listen(PORT, () => console.log("🌙 Moonlight Autonomous Bot v2.7 (Semantic + Human-Paced) actif sur le port " + PORT));
