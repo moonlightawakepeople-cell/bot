@@ -1,5 +1,5 @@
 /**
- * Moonlight Messenger Bot v3.0 — Serveur Webhook Haute Disponibilité
+ * Moonlight Messenger Bot v3.1 — Serveur Webhook Haute Disponibilité
  */
 const express = require('express');
 const app = express();
@@ -419,22 +419,18 @@ function parseGeminiDecision(rawText) {
   return { action: "ANSWER_DIRECT", reply: cleaned };
 }
 
-function buildFallbackDirectAnswer(text, pdfText, firstName) {
+function buildFallbackDirectAnswer(text, firstName) {
   const lower = String(text || "").toLowerCase();
-  const cleanPdf = String(pdfText || "").replace(/\s+/g, " ").trim();
   if (/(fitaovana|matériel|materiel|casque|écouteurs|ecouteurs|cahier|stylo|ilaina|anomana)/.test(lower)) {
     return "Ny fitaovana ilaina dia kahie (cahier), stylo ary casque na écouteurs mba hihainoana tsara mandritra ireo fivoriana 2 hariva.";
   }
-  if (/(option|prix|ohatrinona|firy|tarif|acompte|30\s*000|85\s*200|149\s*000|vola)/.test(lower)) {
+  if (/(option\s*1|option\s*2|prix|ohatrinona|firy|tarif|acompte|paiement|mvola|airtel|orange)/.test(lower)) {
     return "Option 1 : 85 200 Ar • Option 2 : 149 000 Ar. Azonao atao ihany koa ny mandefa acompte 30 000 Ar alohan'ny 21 Décembre mba hitazonana ny toerana. Anarana misoratra aminy : Valisoa Tiavina Léonard.";
   }
-  if (/(daty|ora|horaire|replay|rahoviana|23|24)/.test(lower)) {
+  if (/(daty|ora|horaire|replay|rahoviana|23\s*(sy|et|&)\s*24)/.test(lower)) {
     return "Hatao ny 23 sy 24 Décembre 2026 amin'ny ora eto Madagasikara (hariva), ary misy ny Replay raha misy fotoana tsy tratra.";
   }
-  if (cleanPdf) {
-    return cleanPdf.slice(0, 420) + (cleanPdf.length > 420 ? "..." : "");
-  }
-  return "Azafady " + firstName + ", lazao mazava tsara ny fanontaniana tianao hapetraka momba ny MONEYFEST.";
+  return "Azafady " + firstName + ", inona marina no tianao ho fantarina mikasika ny MONEYFEST ?";
 }
 
 async function decideWithGemini({ cfg, eventCfg, text, alreadyInformed, firstName, historyText }) {
@@ -451,19 +447,19 @@ async function decideWithGemini({ cfg, eventCfg, text, alreadyInformed, firstNam
     if (!alreadyInformed || wantsResend) return { action: "SEND_SEQUENCE", forceResend: wantsResend };
     return { action: "REMIND_ABOVE", reply: (eventCfg.antiDuplicateMessage || "").replace(/\{prenom\}/gi, firstName) };
   }
-  const isQuestion = /\?|inona|fitaovana|matériel|materiel|option|prix|ohatrinona|firy|tarif|acompte|daty|ora|horaire|replay|ianarana|manifeste|moneyfest|mvola|airtel|orange|numero|numéro|frais/.test(lower);
+  const isQuestion = /\?|inona|fitaovana|matériel|materiel|option\s*1|option\s*2|prix|ohatrinona|firy|tarif|acompte|daty|ora|horaire|replay|ianarana|manifeste|mvola|airtel|orange|numero|numéro|frais/.test(lower);
   if (!apiKey) {
     if (isQuestion) {
-      return { action: "ANSWER_DIRECT", reply: buildFallbackDirectAnswer(text, eventCfg.pdfKnowledgeBase, firstName) };
+      return { action: "ANSWER_DIRECT", reply: buildFallbackDirectAnswer(text, firstName) };
     }
     return { action: "ESCALATE_SILENT", category: "À répondre", badge: "💬 Message manuel" };
   }
   const pdfSnippet = String(eventCfg.pdfKnowledgeBase || "").slice(0, 15000);
   const prompt = [
-    "Tu es l'assistant Messenger de Moonlight Transcendence. Réponds TOUJOURS directement aux questions couvertes par le PDF ou le prompt (outils/matériel : cahier, stylo, casque ou écouteurs ; prix Option 1 : 85 200 Ar, Option 2 : 149 000 Ar, acompte 30 000 Ar avant le 21 Décembre ; ce qu'on apprend en général dans MONEYFEST ; horaires ; replay ; Mobile Money et Anarana misoratra aminy : Valisoa Tiavina Léonard).",
-    "NE RENVOIE JAMAIS REMIND_ABOVE sur une question précise.",
+    "Tu es l'assistant Messenger de Moonlight Transcendence. Réponds de façon naturelle, fluide et synthétique selon l'attente réelle du prospect.",
+    "INTERDICTION ABSOLUE : ne recopie JAMAIS de texte brut du PDF, ne mets JAMAIS de mentions comme --- Page 1 --- ou BASE DE CONNAISSANCES IA, et ne parle JAMAIS des options tarifaires si le prospect ne demande pas les options, tarifs ou paiements.",
     "CONSIGNES : " + String(eventCfg.mainInstruction || "").slice(0, 2500),
-    "BASE PDF : " + (pdfSnippet || "Aucune"),
+    "RÉFÉRENTIEL INTERNE (à reformuler, jamais à copier mot pour mot) : " + (pdfSnippet || "Aucun"),
     "PRÉNOM : " + firstName + " | SÉQUENCE ENVOYÉE : " + (alreadyInformed ? "OUI" : "NON"),
     "HISTORIQUE :\n" + historyText,
     "MESSAGE : " + JSON.stringify(text),
@@ -472,16 +468,21 @@ async function decideWithGemini({ cfg, eventCfg, text, alreadyInformed, firstNam
   const models = [cfg.geminiModel, "gemini-2.5-flash", "gemini-2.0-flash"].filter(Boolean);
   for (const model of models) {
     try {
-      const res = await fetch("[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/)" + encodeURIComponent(model) + ":generateContent?key=" + encodeURIComponent(apiKey), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.2 } }) });
+      const res = await fetch("[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/)" + encodeURIComponent(model) + ":generateContent?key=" + encodeURIComponent(apiKey), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.25 } }) });
       const data = await res.json();
       if (data.error) continue;
       const raw = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text;
       const parsed = parseGeminiDecision(raw);
-      if (parsed && parsed.action && parsed.action !== "REMIND_ABOVE") return parsed;
+      if (parsed && parsed.action && parsed.action !== "REMIND_ABOVE") {
+        if (parsed.reply && /---\s*page\s*\d+|base de connaissances ia/i.test(parsed.reply)) {
+          return { action: "ANSWER_DIRECT", reply: buildFallbackDirectAnswer(text, firstName) };
+        }
+        return parsed;
+      }
     } catch (_) {}
   }
   if (isQuestion) {
-    return { action: "ANSWER_DIRECT", reply: buildFallbackDirectAnswer(text, eventCfg.pdfKnowledgeBase, firstName) };
+    return { action: "ANSWER_DIRECT", reply: buildFallbackDirectAnswer(text, firstName) };
   }
   return { action: "ESCALATE_SILENT", category: "À répondre", badge: "💬 À vérifier" };
 }
@@ -515,7 +516,7 @@ async function evaluateAndRespond({ pageId, senderId, token, combinedText, hasAt
     if (decision.reply) await sendHumanTimedText(senderId, decision.reply, token, "AI-Live");
     return "replied";
   } else if (decision.action === "REMIND_ABOVE") {
-    const fallbackAns = buildFallbackDirectAnswer(combinedText, eventCfg.pdfKnowledgeBase, profile.firstName);
+    const fallbackAns = buildFallbackDirectAnswer(combinedText, profile.firstName);
     await sendHumanTimedText(senderId, fallbackAns, token, "AI-Direct-Override");
     return "replied";
   } else {
@@ -537,7 +538,36 @@ async function processBufferedMessages({ pageId, senderId, token }) {
   return enqueueForUser(senderId, () => evaluateAndRespond({ pageId, senderId, token, combinedText, hasAttachments }));
 }
 
-app.get("/", (req, res) => res.status(200).json({ status: "online", version: "3.0-parallel-madagascar", madagascarTime: getMadagascarTimeStr() }));
+app.get("/", (req, res) => res.status(200).json({ status: "online", version: "3.1-server-test-madagascar", madagascarTime: getMadagascarTimeStr() }));
+
+app.post("/api/test-meta", async (req, res) => {
+  const { token, pageId } = req.body || {};
+  if (!token) return res.json({ ok: false, text: "Token manquant." });
+  try {
+    const url = GRAPH_API + "/" + encodeURIComponent(pageId || "me") + "?fields=id,name&access_token=" + encodeURIComponent(token);
+    const r = await fetch(url);
+    const d = await r.json();
+    if (d && d.id) return res.json({ ok: true, text: "Jeton valide pour « " + (d.name || pageId) + " » (ID : " + d.id + ") ✓" });
+    return res.json({ ok: false, text: "Meta (" + ((d && d.error && d.error.code) || r.status) + ") : " + ((d && d.error && d.error.message) || "Invalide") });
+  } catch (e) { return res.json({ ok: false, text: "Erreur serveur : " + e.message }); }
+});
+
+app.post("/api/test-gemini", async (req, res) => {
+  const { apiKey, model } = req.body || {};
+  if (!apiKey) return res.json({ ok: false, text: "Clé API Gemini manquante." });
+  const models = [model, "gemini-2.5-flash", "gemini-2.0-flash"].filter(Boolean);
+  let lastErr = "Erreur inconnue";
+  for (const m of models) {
+    try {
+      const r = await fetch("[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/)" + encodeURIComponent(m) + ":generateContent?key=" + encodeURIComponent(apiKey), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contents: [{ parts: [{ text: "Réponds uniquement: OK" }] }] }) });
+      const d = await r.json();
+      const txt = d && d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts && d.candidates[0].content.parts[0] && d.candidates[0].content.parts[0].text;
+      if (txt) return res.json({ ok: true, text: "Gemini (" + m + ") opérationnel : " + txt.trim() + " ✓" });
+      lastErr = (d && d.error && d.error.message) || lastErr;
+    } catch (e) { lastErr = e.message; }
+  }
+  return res.json({ ok: false, text: "Erreur Gemini : " + lastErr });
+});
 
 app.post("/api/resume-subscriber", async (req, res) => {
   const { psid, messagePreview } = req.body || {};
@@ -629,4 +659,4 @@ app.post("/webhook/meta", async (req, res) => {
   }
 });
 
-app.listen(PORT, () => console.log("🌙 Moonlight Autonomous Bot v3.0 (Parallel Multi-Users + Madagascar Time) actif sur le port " + PORT));
+app.listen(PORT, () => console.log("🌙 Moonlight Autonomous Bot v3.1 actif sur le port " + PORT));
