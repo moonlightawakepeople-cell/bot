@@ -22,7 +22,7 @@ const FALLBACK_CONFIG = {
   "webhookUrl": "https://moonlight-webhook.onrender.com/webhook/meta",
   "verifyToken": "moonlight_verify_p_test",
   "geminiApiKey": "AQ.Ab8RN6K1NOY5ZncPFUULIjlAl-jpOrAD1p2C7doWmMeMFBXM5A",
-  "geminiModel": "gemini-2.5-flash",
+  "geminiModel": "gemini-3.5-flash-lite",
   "humanTakeover": true,
   "antiRedundancy": true,
   "pages": [
