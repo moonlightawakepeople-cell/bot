@@ -493,7 +493,7 @@ async function decideWithGemini({ cfg, eventCfg, text, alreadyInformed, firstNam
     "INTERDICTION ABSOLUE : n'utilise JAMAIS le mot \"Tompoko\", ne recopie JAMAIS de texte brut du PDF, ne mets JAMAIS de mentions comme --- Page 1 --- ou BASE DE CONNAISSANCES IA, et n'invente JAMAIS d'information absente des données fournies.",
     "CONSIGNES : " + String(eventCfg.mainInstruction || "").slice(0, 2500),
     "RÉFÉRENTIEL INTERNE (à reformuler naturellement, jamais à copier mot pour mot ni inventer) : " + (pdfSnippet || "Aucun"),
-    "INTERDICTION PRÉNOM : n'écris JAMAIS de prénom ni "Ami" dans tes réponses. SÉQUENCE ENVOYÉE : " + (alreadyInformed ? "OUI" : "NON"),
+    "INTERDICTION PRÉNOM : n\'écris JAMAIS de prénom ni \"Ami\" dans tes réponses. SÉQUENCE ENVOYÉE : " + (alreadyInformed ? "OUI" : "NON"),
     "HISTORIQUE :\n" + historyText,
     "MESSAGE : " + JSON.stringify(text),
     "Réponds UNIQUEMENT en JSON sur une ligne avec les clés action, forceResend, category, badge, reply (sans aucun texte autour)."
