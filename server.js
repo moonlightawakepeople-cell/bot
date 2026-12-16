@@ -304,7 +304,7 @@ function analyzeKeywordIntent(text, keywords) {
 
 function isSimpleGreetingOnly(text) {
   const clean = String(text || "").trim().toLowerCase().replace(/[!?.🙏👋😊✨,]+/g, "").trim();
-  return /^(salama|salama ianao|salama tompoko|bonjour|bonsoir|namaste|namasté|hello|hi|coucou|manao ahoana|akory|salut)(s+(moonlight|tiavina|coach|tompoko))?$/.test(clean);
+  return /^(salama|salama ianao|bonjour|bonsoir|namaste|namasté|hello|hi|coucou|manao ahoana|akory|salut)(\s+(moonlight|tiavina|coach))?$/.test(clean);
 }
 
 function isResendRequest(text) {
@@ -447,18 +447,21 @@ function parseGeminiDecision(rawText) {
 
 function buildFallbackDirectAnswer(text, firstName, eventCfg) {
   const progName = (eventCfg && eventCfg.name) || "MONEYFEST";
+  const pdfText = String((eventCfg && eventCfg.pdfKnowledgeBase) || "");
   const lower = String(text || "").toLowerCase();
-  if (/(fitaovana|matériel|materiel|casque|écouteurs|ecouteurs|cahier|stylo|ilaina|anomana)/.test(lower)) {
+  if (/(fitaovana|outils|matériel|materiel|préparer|preparer|anomana|casque|écouteurs|ecouteurs|cahier|stylo|ilaina)/.test(lower)) {
     return "Ny fitaovana ilaina dia kahie (cahier), stylo ary casque na écouteurs mba hihainoana tsara mandritra ireo fivoriana 2 hariva.";
   }
-  if (/(option\s*1|option\s*2|prix|ohatrinona|firy|tarif|acompte|paiement|mvola|airtel|orange)/.test(lower)) {
-    return "Option 1 : 85 200 Ar • Option 2 : 149 000 Ar. Azonao atao ihany koa ny mandefa acompte 30 000 Ar alohan'ny 21 Décembre mba hitazonana ny toerana. Anarana misoratra aminy : Valisoa Tiavina Léonard.";
+  if (/(mobile money|numéro|numero|laharana|envoyer l'argent|handefa vola|mvola|airtel|orange|option\s*1|option\s*2|prix|ohatrinona|firy|tarif|acompte|paiement|frais)/.test(lower)) {
+    const numMatch = pdfText.match(/(?:034|032|033|038)[\s.-]?\d{2}[\s.-]?\d{3}[\s.-]?\d{2}/g);
+    const numsLine = numMatch && numMatch.length ? " Laharana : " + Array.from(new Set(numMatch)).join(" / ") + "." : "";
+    return "Option 1 : 85 200 Ar • Option 2 : 149 000 Ar (acompte 30 000 Ar alohan'ny 21 Décembre)." + numsLine + " Anarana misoratra aminy : Valisoa Tiavina Léonard.";
   }
   if (/(daty|ora|horaire|replay|rahoviana|23\s*(sy|et|&)\s*24)/.test(lower)) {
     return "Hatao ny 23 sy 24 Décembre 2026 amin'ny ora eto Madagasikara (hariva), ary misy ny Replay raha misy fotoana tsy tratra.";
   }
-  if (/(money|info|momba azy|antsipiriany|programme|ianarana)/.test(lower)) {
-    return "Salama " + firstName + " ! Ny " + progName + " dia atao ny 23 sy 24 Décembre 2026 amin'ny ora eto Madagasikara (hariva), miaraka amin'ny Replay. Azonao anontaniana eto raha misy te ho fantatra manokana (Option 1 / Option 2, acompte, fitaovana ilaina...).";
+  if (/(intéressé|interesse|liana|event|money|info|momba azy|antsipiriany|programme|ianarana|hiditra)/.test(lower)) {
+    return "Salama " + firstName + " ! Ny " + progName + " dia atao ny 23 sy 24 Décembre 2026 amin'ny ora eto Madagasikara (hariva), miaraka amin'ny Replay. Azonao anontaniana eto raha misy te ho fantatra manokana (fitaovana ilaina, Option 1 / Option 2, acompte, laharana Mobile Money...).";
   }
   return "Salama " + firstName + " ! Inona no tianao ho fantarina mikasika ny " + progName + " ?";
 }
@@ -477,19 +480,19 @@ async function decideWithGemini({ cfg, eventCfg, text, alreadyInformed, firstNam
     if (!alreadyInformed || wantsResend) return { action: "SEND_SEQUENCE", forceResend: wantsResend };
     return { action: "REMIND_ABOVE", reply: (eventCfg.antiDuplicateMessage || "").replace(/\{prenom\}/gi, firstName) };
   }
-  const isQuestion = /\?|inona|money|info|momba azy|antsipiriany|programme|fitaovana|matériel|materiel|option\s*1|option\s*2|prix|ohatrinona|firy|tarif|acompte|daty|ora|horaire|replay|ianarana|manifeste|mvola|airtel|orange|numero|numéro|frais/.test(lower);
+  const isCoveredQuestion = /\?|inona|intéressé|interesse|liana|event|money|info|momba azy|antsipiriany|programme|fitaovana|outils|matériel|materiel|préparer|preparer|option\s*1|option\s*2|prix|ohatrinona|firy|tarif|acompte|daty|ora|horaire|replay|ianarana|manifeste|mvola|airtel|orange|mobile money|envoyer l'argent|handefa vola|numero|numéro|laharana|frais/.test(lower);
   if (!apiKey) {
-    if (isQuestion) {
+    if (isCoveredQuestion) {
       return { action: "ANSWER_DIRECT", reply: buildFallbackDirectAnswer(text, firstName, eventCfg) };
     }
     return { action: "ESCALATE_SILENT", category: "À répondre", badge: "💬 Message manuel" };
   }
   const pdfSnippet = String(eventCfg.pdfKnowledgeBase || "").slice(0, 15000);
   const prompt = [
-    "Tu es l'assistant Messenger officiel de " + ((eventCfg && eventCfg.name) || "Moonlight Transcendence") + ". Réponds de façon naturelle, fluide et synthétique selon l'attente réelle du prospect.",
-    "INTERDICTION ABSOLUE : ne recopie JAMAIS de texte brut du PDF, ne mets JAMAIS de mentions comme --- Page 1 --- ou BASE DE CONNAISSANCES IA.",
+    "Tu es l'assistant Messenger officiel de " + ((eventCfg && eventCfg.name) || "Moonlight Transcendence") + ". Réponds de façon naturelle, fluide, respectueuse et sobre selon l'attente réelle du prospect.",
+    "INTERDICTION ABSOLUE : n'utilise JAMAIS le mot \"Tompoko\", ne recopie JAMAIS de texte brut du PDF, ne mets JAMAIS de mentions comme --- Page 1 --- ou BASE DE CONNAISSANCES IA, et n'invente JAMAIS d'information absente des données fournies.",
     "CONSIGNES : " + String(eventCfg.mainInstruction || "").slice(0, 2500),
-    "RÉFÉRENTIEL INTERNE (à reformuler, jamais à copier mot pour mot) : " + (pdfSnippet || "Aucun"),
+    "RÉFÉRENTIEL INTERNE (à reformuler naturellement, jamais à copier mot pour mot ni inventer) : " + (pdfSnippet || "Aucun"),
     "PRÉNOM : " + firstName + " | SÉQUENCE ENVOYÉE : " + (alreadyInformed ? "OUI" : "NON"),
     "HISTORIQUE :\n" + historyText,
     "MESSAGE : " + JSON.stringify(text),
@@ -514,7 +517,7 @@ async function decideWithGemini({ cfg, eventCfg, text, alreadyInformed, firstNam
       }
     }
   } catch (_) {}
-  if (isQuestion) {
+  if (isCoveredQuestion) {
     return { action: "ANSWER_DIRECT", reply: buildFallbackDirectAnswer(text, firstName, eventCfg) };
   }
   return { action: "ESCALATE_SILENT", category: "À répondre", badge: "💬 À vérifier" };
@@ -535,7 +538,7 @@ async function evaluateAndRespond({ pageId, senderId, token, combinedText, hasAt
     return "escalated";
   }
   const kwInfo = analyzeKeywordIntent(combinedText, eventCfg.keywords || []);
-  const isEventQuestion = /(option|vidéo|video|fitaovana|matériel|materiel|casque|écouteurs|ecouteurs|cahier|stylo|mvola|airtel|orange|numero|numéro|frais|replay|daty|ora|horaire|ianarana|manifeste|moneyfest|voafafa|avereno|prix|ohatrinona|firy|tarif|acompte|30\s*000|85\s*200|149\s*000|\?)/i.test(String(combinedText || ""));
+  const isEventQuestion = /(option|vidéo|video|fitaovana|outils|matériel|materiel|préparer|preparer|casque|écouteurs|ecouteurs|cahier|stylo|mvola|airtel|orange|mobile money|envoyer l'argent|handefa vola|numero|numéro|laharana|frais|replay|daty|ora|horaire|ianarana|manifeste|moneyfest|intéressé|interesse|liana|event|info|momba azy|voafafa|avereno|prix|ohatrinona|firy|tarif|acompte|30\s*000|85\s*200|149\s*000|\?)/i.test(String(combinedText || ""));
   if (cfg.humanTakeover && pausedSubscribers.has(senderId) && !kwInfo.matchedKeyword && !isEventQuestion) {
     return "paused";
   }
@@ -587,7 +590,7 @@ app.post("/api/test-meta", async (req, res) => {
 
 app.post("/api/test-gemini", async (req, res) => {
   const apiKey = String((req.body && req.body.apiKey) || "").trim();
-  const model = String((req.body && req.body.model) || "gemini-2.5-flash").trim();
+  const model = String((req.body && req.body.model) || "gemini-3.5-flash-lite").trim();
   if (!apiKey) return res.json({ ok: false, text: "Clé API Gemini manquante." });
   try {
     const endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent?key=" + encodeURIComponent(apiKey);
