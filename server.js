@@ -452,25 +452,25 @@ function buildFallbackDirectAnswer(text, firstName, eventCfg) {
   if (/(fitaovana|outils|matériel|materiel|préparer|preparer|anomana|casque|écouteurs|ecouteurs|cahier|stylo|ilaina)/.test(lower)) {
     return "Ny fitaovana ilaina dia kahie (cahier), stylo ary casque na écouteurs mba hihainoana tsara mandritra ireo fivoriana 2 hariva.";
   }
-  if (/(mobile money|numéro|numero|laharana|envoyer l'argent|handefa vola|mvola|airtel|orange|option\s*1|option\s*2|prix|ohatrinona|firy|tarif|acompte|paiement|frais)/.test(lower)) {
-    const numMatch = pdfText.match(/(?:034|032|033|038)[\s.-]?\d{2}[\s.-]?\d{3}[\s.-]?\d{2}/g);
+  if (/(mobile money|numéro|numero|laharana|envoyer l'argent|handefa vola|mvola|airtel|orange|options*1|options*2|prix|ohatrinona|firy|tarif|acompte|paiement|frais)/.test(lower)) {
+    const numMatch = pdfText.match(/(?:034|032|033|038)[s.-]?d{2}[s.-]?d{3}[s.-]?d{2}/g);
     const numsLine = numMatch && numMatch.length ? " Laharana : " + Array.from(new Set(numMatch)).join(" / ") + "." : "";
     return "Option 1 : 85 200 Ar • Option 2 : 149 000 Ar (acompte 30 000 Ar alohan'ny 21 Décembre)." + numsLine + " Anarana misoratra aminy : Valisoa Tiavina Léonard.";
   }
-  if (/(daty|ora|horaire|replay|rahoviana|23\s*(sy|et|&)\s*24)/.test(lower)) {
+  if (/(daty|ora|horaire|replay|rahoviana|23s*(sy|et|&)s*24)/.test(lower)) {
     return "Hatao ny 23 sy 24 Décembre 2026 amin'ny ora eto Madagasikara (hariva), ary misy ny Replay raha misy fotoana tsy tratra.";
   }
   if (/(intéressé|interesse|liana|event|money|info|momba azy|antsipiriany|programme|ianarana|hiditra)/.test(lower)) {
-    return "Salama " + firstName + " ! Ny " + progName + " dia atao ny 23 sy 24 Décembre 2026 amin'ny ora eto Madagasikara (hariva), miaraka amin'ny Replay. Azonao anontaniana eto raha misy te ho fantatra manokana (fitaovana ilaina, Option 1 / Option 2, acompte, laharana Mobile Money...).";
+    return "Salama ! Ny " + progName + " dia atao ny 23 sy 24 Décembre 2026 amin'ny ora eto Madagasikara (hariva), miaraka amin'ny Replay. Azonao anontaniana eto raha misy te ho fantatra manokana (fitaovana ilaina, Option 1 / Option 2, acompte, laharana Mobile Money...).";
   }
-  return "Salama " + firstName + " ! Inona no tianao ho fantarina mikasika ny " + progName + " ?";
+  return "Salama ! Inona no tianao ho fantarina mikasika ny " + progName + " ?";
 }
 
 async function decideWithGemini({ cfg, eventCfg, text, alreadyInformed, firstName, historyText }) {
   const apiKey = String(cfg.geminiApiKey || "").trim();
   const keywords = (eventCfg.keywords || []).map((k) => String(k).trim()).filter(Boolean);
   const lower = String(text || "").trim().toLowerCase();
-  if (isSimpleGreetingOnly(text)) return { action: "ANSWER_DIRECT", reply: "Salama " + firstName + " ! Namasté 🙏" };
+  if (isSimpleGreetingOnly(text)) return { action: "ANSWER_DIRECT", reply: "Salama ! Namasté 🙏" };
   if (/(miandry vola|rahampitso|amin'ny herinandro|rehefa mahazo vola|manao inscription rahampitso|handoa rahampitso)/i.test(lower)) {
     return { action: "ESCALATE_WITH_REPLY", category: "Inscriptions en attente", badge: "⏳ Inscription en attente", reply: (eventCfg.pendingRegistrationReply || "D'accord, Aza adino ny mandefa capture na référence rehefa mandefa frais d'inscription ianao. Mirary soa.").replace(/\{prenom\}/gi, firstName) };
   }
@@ -493,12 +493,12 @@ async function decideWithGemini({ cfg, eventCfg, text, alreadyInformed, firstNam
     "INTERDICTION ABSOLUE : n'utilise JAMAIS le mot \"Tompoko\", ne recopie JAMAIS de texte brut du PDF, ne mets JAMAIS de mentions comme --- Page 1 --- ou BASE DE CONNAISSANCES IA, et n'invente JAMAIS d'information absente des données fournies.",
     "CONSIGNES : " + String(eventCfg.mainInstruction || "").slice(0, 2500),
     "RÉFÉRENTIEL INTERNE (à reformuler naturellement, jamais à copier mot pour mot ni inventer) : " + (pdfSnippet || "Aucun"),
-    "PRÉNOM : " + firstName + " | SÉQUENCE ENVOYÉE : " + (alreadyInformed ? "OUI" : "NON"),
+    "INTERDICTION PRÉNOM : n'écris JAMAIS de prénom ni "Ami" dans tes réponses. SÉQUENCE ENVOYÉE : " + (alreadyInformed ? "OUI" : "NON"),
     "HISTORIQUE :\n" + historyText,
     "MESSAGE : " + JSON.stringify(text),
     "Réponds UNIQUEMENT en JSON sur une ligne avec les clés action, forceResend, category, badge, reply (sans aucun texte autour)."
   ].join("\n");
-  const model = String(cfg.geminiModel || "gemini-2.5-flash").trim();
+  const model = String(cfg.geminiModel || "gemini-3.5-flash-lite").trim();
   try {
     const endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent?key=" + encodeURIComponent(apiKey);
     const res = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.25, responseMimeType: "application/json" } }) });
