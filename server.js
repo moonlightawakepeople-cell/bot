@@ -403,7 +403,7 @@ function cleanBotReplyText(raw) {
 
 function sanitizeCleanReply(text) {
   let s = String(text || "").trim();
-  s = s.replace(/mi}}}\/asiana/gi, "manontany");
+  s = s.split("mi}}}" + String.fromCharCode(47) + "asiana").join("manontany");
   s = s.replace(/hanakanana ny the toerana/gi, "hihazonana ny toerana");
   s = s.replace(/}}}/g, "");
   return s.trim();
