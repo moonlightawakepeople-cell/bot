@@ -567,12 +567,10 @@ async function decideWithGemini({ cfg, eventCfg, text, alreadyInformed, firstNam
     "CONSIGNES : " + String(eventCfg.mainInstruction || "").slice(0, 2500),
     "PDF / RÉFÉRENTIEL : " + (pdfSnippet || "Aucun"),
     "SÉQUENCE DÉJÀ ENVOYÉE : " + (alreadyInformed ? "OUI" : "NON"),
-    "HISTORIQUE :
-" + historyText,
+    "HISTORIQUE :\n" + historyText,
     "MESSAGE : " + JSON.stringify(text),
     "Réponds UNIQUEMENT en JSON sur une ligne avec les clés action, forceResend, category, badge, reply."
-  ].join("
-");
+  ].join("\n");
   const model = String(cfg.geminiModel || "gemini-3.5-flash-lite").trim();
   try {
     const endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent?key=" + encodeURIComponent(apiKey);
