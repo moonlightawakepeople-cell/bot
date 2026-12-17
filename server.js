@@ -36,7 +36,7 @@ const FALLBACK_CONFIG = {
     },
     {
       "accessToken": "EAAOVcUtfjYIBTBjBgDw9bSjf1yZA5bBwAR7zuR3H8L0PV9NkxbZBAO9e1QXMsqb1dyMRPlnAXZAeODhsIBgJhIrzOmVb92f3AkyGNhMPP74BfZB1FhNRKAJVU4apVaLHrZAIm8hkGD50nrI6od3oCaMkZCe12qD43rPlWX3jp8RzXSUgcxWUmToaO9GZB216ZBOpEIc6rNJRCq9VD7UxTVGxxgZDZD",
-      "active": true,
+      "active": false,
       "id": "p_transcendence",
       "name": "Moonlight Transcendance",
       "pageId": "824220444107635"
@@ -401,16 +401,8 @@ function cleanBotReplyText(raw) {
   return s;
 }
 
-function sanitizeCleanReply(text) {
-  let s = String(text || "").trim();
-  s = s.split("mi}}}" + String.fromCharCode(47) + "asiana").join("manontany");
-  s = s.replace(/hanakanana ny the toerana/gi, "hihazonana ny toerana");
-  s = s.replace(/}}}/g, "");
-  return s.trim();
-}
-
 async function sendHumanTimedText(psid, text, pageToken, label) {
-  const cleanText = sanitizeCleanReply(cleanBotReplyText(text));
+  const cleanText = cleanBotReplyText(text);
   if (!cleanText || cleanText.startsWith("{")) return null;
   await sendSenderAction(psid, "mark_seen", pageToken);
   await sleep(randomBetween(1100, 1800));
@@ -494,58 +486,50 @@ function buildFallbackDirectAnswer(text, firstName, eventCfg) {
   const progName = (eventCfg && eventCfg.name) || "MONEYFEST";
   const pdfText = String((eventCfg && eventCfg.pdfKnowledgeBase) || "");
   const lower = String(text || "").toLowerCase();
-  const numMatch = pdfText.match(/(?:034|032|033|038)[s.-]?d{2}[s.-]?d{3}[s.-]?d{2}/g);
-  const numsLine = numMatch && numMatch.length ? Array.from(new Set(numMatch)).join(" / ") : "MVola (038 32 172 61) / Airtel Money (033 17 806 20) / Orange Money (032 98 465 26)";
+  const numMatch = pdfText.match(/(?:034|032|033|038)[\s.-]?\d{2}[\s.-]?\d{3}[\s.-]?\d{2}/g);
+  const numsLine = numMatch && numMatch.length ? Array.from(new Set(numMatch)).join(" / ") : "MVola / Orange Money / Airtel Money (jereo ny PDF raha mila laharana voafaritra)";
   if (/(afaka miresaka|miresaka ve|misy fotoana ve)/i.test(lower)) {
     return "Eny, afaka miresaka tsara isika ! Inona no tianao ho fantarina mikasika ny " + progName + " ?";
-  }
-  if (/(inona ny vaovao|vaovao)/i.test(lower)) {
-    return "Misy ny " + progName + " atao ny 23 sy 24 Décembre 2026 (hariva, ora eto Madagasikara) miaraka amin'ny Replay. Ny 21 Décembre 2026 no faran'ny inscription ary daty farany handefasana ny ambin'ny paiement. Inona no tianao ho fantarina manokana ?";
   }
   if (/(fitaovana|outils|matériel|materiel|préparer|preparer|anomana|casque|écouteurs|ecouteurs|cahier|stylo|ilaina)/.test(lower)) {
     return "Ny fitaovana ilaina dia kahie (cahier), stylo ary casque na écouteurs mba hihainoana tsara mandritra ireo fivoriana 2 hariva.";
   }
-  if (/(faran'nys*inscription|fins*d'inscription|cl[oô]ture|deadline|datys*farany|hatramin'nys*oviana)/i.test(lower)) {
-    return "Ny 21 Décembre 2026 no faran'ny inscription ary daty farany handefasana ny ambin'ny paiement. Azonao atao ny mandefa acompte 30 000 Ar mialoha mba hitazonana ny toerana, dia ny 21 Décembre 2026 farafahatarany ny ambiny. Ny fivoriana kosa dia ny 23 sy 24 Décembre 2026.";
+  if (/(faran\x27ny\s*inscription|fin\s*d\x27inscription|cl[oô]ture|deadline|daty\s*farany|hatramin\x27ny\s*oviana)/i.test(lower)) {
+    return "Ny faran\x27ny inscription dia ny 21 Décembre 2026 (ary azo atao ny mandefa acompte 30 000 Ar alohan\x27ny 21 Décembre mba hitazonana ny toerana). Ny fivoriana kosa dia ny 23 sy 24 Décembre 2026.";
   }
-  if (/(mobile money|numéro|numero|laharana|handefa vola|handefasana vola|envoyer l'argent|mvola|airtel|orange|fraiss*des*transfert|frais)/i.test(lower) && !/(options*1|options*2|ohatrinona|prix|tarif)/i.test(lower)) {
+  if (/(mobile money|numéro|numero|laharana|handefa vola|handefasana vola|envoyer l\x27argent|mvola|airtel|orange|frais\s*de\s*transfert|frais)/i.test(lower) && !/(option\s*1|option\s*2|ohatrinona|prix|tarif)/i.test(lower)) {
     return "Ireto ny laharana handefasana ny paiement : " + numsLine + ". Anarana misoratra aminy : Valisoa Tiavina Léonard. Aza adino ny mandefa capture na référence rehefa vita ny paiement 🙏";
   }
-  if (/(options*1|options*2|prix|ohatrinona|firy|tarif|acompte|vidiny)/i.test(lower)) {
-    return "Option 1 : 85 200 Ar • Option 2 : 149 000 Ar. Azonao atao ny mandefa acompte 30 000 Ar mialoha mba hitazonana ny toerana, ary ny 21 Décembre 2026 no faran'ny inscription sy daty farany handefasana ny ambin'ny paiement.";
+  if (/(option\s*1|option\s*2|prix|ohatrinona|firy|tarif|acompte|vidiny)/i.test(lower)) {
+    return "Option 1 : 85 200 Ar • Option 2 : 149 000 Ar. Azo atao ny mandefa acompte 30 000 Ar alohan\x27ny 21 Décembre 2026 mba hitazonana ny toerana (faran\x27ny inscription : 21 Décembre 2026).";
   }
-  if (/(daty|ora|horaire|replay|rahoviana|23s*(sy|et|&)s*24)/i.test(lower)) {
-    return "Hatao ny 23 sy 24 Décembre 2026 amin'ny ora eto Madagasikara (hariva), ary misy ny Replay raha misy fotoana tsy tratra. Ny 21 Décembre 2026 no faran'ny inscription sy daty farany handefasana ny ambin'ny paiement.";
+  if (/(daty|ora|horaire|replay|rahoviana|23\s*(sy|et|&)\s*24)/i.test(lower)) {
+    return "Hatao ny 23 sy 24 Décembre 2026 amin\x27ny ora eto Madagasikara (hariva), ary misy ny Replay raha misy fotoana tsy tratra. Ny faran\x27ny inscription dia ny 21 Décembre 2026.";
   }
   if (/(intéressé|interesse|liana|event|money|info|momba azy|antsipiriany|programme|ianarana|hiditra)/i.test(lower)) {
-    return "Ny " + progName + " dia atao ny 23 sy 24 Décembre 2026 (hariva, ora eto Madagasikara) miaraka amin'ny Replay. Ny 21 Décembre 2026 no faran'ny inscription ary daty farany handefasana ny ambin'ny paiement (acompte 30 000 Ar azo alefa mialoha). Lazao raha te hahafantatra ny Option 1 / Option 2, ny fitaovana ilaina na ny laharana paiement.";
+    return "Salama ! Ny " + progName + " dia atao ny 23 sy 24 Décembre 2026 (hariva, ora eto Madagasikara), miaraka amin\x27ny Replay. Ny faran\x27ny inscription dia ny 21 Décembre 2026. Azonao anontaniana eto raha misy te ho fantatra manokana (Option 1 / Option 2, acompte, fitaovana ilaina, na laharana Mobile Money).";
   }
-  return "Inona no tianao ho fantarina mikasika ny " + progName + " ?";
+  return "Salama ! Inona no tianao ho fantarina mikasika ny " + progName + " ?";
 }
 
 async function decideWithGemini({ cfg, eventCfg, text, alreadyInformed, firstName, historyText }) {
   const apiKey = String(cfg.geminiApiKey || "").trim();
-  const baseKeywords = Array.from(new Set([...(eventCfg.keywords || []), "VOLA", "MONEY", "MONEYFEST", "INFO", "HIDITRA", "VIP"])).map((k) => String(k).trim()).filter(Boolean);
+  const keywords = (eventCfg.keywords || []).map((k) => String(k).trim()).filter(Boolean);
   const lower = String(text || "").trim().toLowerCase();
-  const cleanWords = lower.replace(/[^a-z0-9àâäéèêëîïôöùûüç_-]+/gi, " ").split(/s+/).filter(Boolean);
   if (isSimpleGreetingOnly(text)) return { action: "ANSWER_DIRECT", reply: "Salama ! Namasté 🙏" };
   if (/(afaka miresaka|miresaka ve|misy fotoana ve)/i.test(lower)) {
     return { action: "ANSWER_DIRECT", reply: "Eny, afaka miresaka tsara isika ! Inona no tianao ho fantarina mikasika ny " + ((eventCfg && eventCfg.name) || "MONEYFEST") + " ?" };
   }
-  if (/(miandry vola|rahampitso|amin'ny herinandro|rehefa mahazo vola|manao inscription rahampitso|handoa rahampitso)/i.test(lower)) {
-    return { action: "ESCALATE_WITH_REPLY", category: "Inscriptions en attente", badge: "⏳ Inscription en attente", reply: (eventCfg.pendingRegistrationReply || "D'accord, Aza adino ny mandefa capture na référence rehefa mandefa frais d'inscription ianao. Mirary soa.").replace(/{prenom}/gi, firstName) };
+  if (/(miandry vola|rahampitso|amin\x27ny herinandro|rehefa mahazo vola|manao inscription rahampitso|handoa rahampitso)/i.test(lower)) {
+    return { action: "ESCALATE_WITH_REPLY", category: "Inscriptions en attente", badge: "⏳ Inscription en attente", reply: (eventCfg.pendingRegistrationReply || "D\x27accord, Aza adino ny mandefa capture na référence rehefa mandefa frais d\x27inscription ianao. Mirary soa.").replace(/\{prenom\}/gi, firstName) };
   }
-  const kwInfo = analyzeKeywordIntent(text, baseKeywords);
-  const isStandaloneKeyword = kwInfo.matchedKeyword && cleanWords.length <= 2;
-  const wantsFullSequence = /(infos*complet|complet|voafafa|avereno alefa|averinao alefa|alefa indray|aleo averina|tsy hitako|alefaso anie|alefaso)/i.test(lower);
-  if (isStandaloneKeyword || wantsFullSequence) {
-    return { action: "SEND_SEQUENCE", forceResend: true };
+  const kwInfo = analyzeKeywordIntent(text, keywords);
+  const wantsResend = isResendRequest(text);
+  const isSpecificQuestion = /(faran\x27ny\s*inscription|fin\s*d\x27inscription|cl[oô]ture|deadline|daty\s*farany|mobile money|numéro|numero|laharana|handefa vola|handefasana vola|envoyer l\x27argent|mvola|airtel|orange|frais|option\s*1|option\s*2|prix|ohatrinona|firy|tarif|acompte|vidiny|fitaovana|outils|matériel|materiel|préparer|preparer|casque|écouteurs|ecouteurs|cahier|stylo|daty|ora|horaire|replay)/i.test(lower);
+  if (!isSpecificQuestion && kwInfo.matchedKeyword && (!alreadyInformed || wantsResend)) {
+    return { action: "SEND_SEQUENCE", forceResend: wantsResend };
   }
-  if (kwInfo.matchedKeyword && !alreadyInformed) {
-    return { action: "SEND_SEQUENCE", forceResend: false };
-  }
-  const isSpecificQuestion = /(faran'nys*inscription|fins*d'inscription|cl[oô]ture|deadline|datys*farany|mobile money|numéro|numero|laharana|handefa vola|handefasana vola|envoyer l'argent|mvola|airtel|orange|frais|options*1|options*2|prix|ohatrinona|firy|tarif|acompte|vidiny|fitaovana|outils|matériel|materiel|préparer|preparer|casque|écouteurs|ecouteurs|cahier|stylo|daty|ora|horaire|replay)/i.test(lower);
-  const isCoveredQuestion = isSpecificQuestion || lower.includes(String.fromCharCode(63)) || /(inona|vaovao|intéressé|interesse|liana|event|money|info|momba azy|antsipiriany|programme|ianarana|manifeste|hiditra)/.test(lower);
+  const isCoveredQuestion = isSpecificQuestion || /\?|inona|intéressé|interesse|liana|event|money|info|momba azy|antsipiriany|programme|ianarana|manifeste|hiditra/.test(lower);
   if (!apiKey) {
     if (isCoveredQuestion) {
       return { action: "ANSWER_DIRECT", reply: buildFallbackDirectAnswer(text, firstName, eventCfg) };
@@ -554,25 +538,21 @@ async function decideWithGemini({ cfg, eventCfg, text, alreadyInformed, firstNam
   }
   const pdfSnippet = String(eventCfg.pdfKnowledgeBase || "").slice(0, 15000);
   const prompt = [
-    "Tu es l'assistant Messenger officiel de " + ((eventCfg && eventCfg.name) || "Moonlight Transcendence") + ". Lis et comprends réellement le message du prospect et l'historique, puis réponds UNIQUEMENT à ce qu'il demande avec un malgache ou français naturel, fluide et sans aucune faute ou mot inventé.",
-    "INFOS CLÉS OFFICIELLES : Événement " + ((eventCfg && eventCfg.name) || "MONEYFEST") + " les 23 et 24 Décembre 2026 (soir, heure de Madagascar) avec Replay. FIN D'INSCRIPTION ET PAIEMENT FINAL : 21 Décembre 2026 (acompte de 30 000 Ar possible avant le 21 Décembre pour réserver sa place, puis régler le reste au plus tard le 21 Décembre 2026). Option 1 : 85 200 Ar. Option 2 : 149 000 Ar. Outils à préparer : cahier, stylo et casque ou écouteurs. Nom Mobile Money : Valisoa Tiavina Léonard.",
+    "Tu es l\x27assistant Messenger officiel de " + ((eventCfg && eventCfg.name) || "Moonlight Transcendence") + ". Lis et comprends réellement le message du prospect, puis réponds UNIQUEMENT à ce qu\x27il demande, avec naturel et précision.",
+    "INFOS CLÉS OFFICIELLES : Événement " + ((eventCfg && eventCfg.name) || "MONEYFEST") + " les 23 et 24 Décembre 2026 (soir, heure de Madagascar) avec Replay. FIN D\x27INSCRIPTION : 21 Décembre 2026. Option 1 : 85 200 Ar. Option 2 : 149 000 Ar. Acompte : 30 000 Ar avant le 21 Décembre 2026. Outils à préparer : cahier, stylo et casque ou écouteurs. Nom Mobile Money : Valisoa Tiavina Léonard.",
     "RÈGLES STRICTES :",
-    "- Quand le prospect écrit une phrase contenant un mot-clé (comme Vola, Money, Moneyfest), réponds PRÉCISÉMENT à sa demande dans cette phrase au lieu de renvoyer systématiquement toutes les infos si ce n'est pas demandé.",
-    "- Évite de répéter mot pour mot la même phrase que dans l'historique récent : adapte ta réponse à la nouvelle formulation du prospect et au contexte.",
-    "- Si la question porte sur la fin d'inscription / acompte : explique clairement que le 21 Décembre 2026 est la fin des inscriptions et la date limite pour envoyer le reste du paiement, et qu'on peut envoyer un acompte de 30 000 Ar avant cette date pour réserver sa place puis régler le reste au plus tard le 21 Décembre.",
-    "- Si la question porte sur le numéro Mobile Money / comment envoyer l'argent : donne UNIQUEMENT les numéros présents dans le PDF et Valisoa Tiavina Léonard, ne récite PAS les tarifs Option 1 / Option 2.",
-    "- Si la question porte sur un tarif / Option 1 / Option 2 : réponds uniquement sur les prix et l'acompte.",
-    "- INTERDICTION ABSOLUE : n'utilise JAMAIS le mot \"Tompoko\", n'écris JAMAIS de prénom ni \"Ami\", ne recopie JAMAIS de texte brut du PDF (pas de --- Page 1 ---), et vérifie chaque mot malgache pour qu'il soit propre et compréhensible.",
-    "- ACTIONS AUTORISÉES (choisis UNIQUEMENT une de ces 3 valeurs pour la clé action) : ANSWER_DIRECT (pour toute question couverte par le PDF ou l'événement), SEND_SEQUENCE (si le prospect demande les infos générales/séquence ou info complet), ESCALATE_SILENT (UNIQUEMENT si hors-sujet, personnel, preuve de paiement, ou tarif spécial 66 000 Ar).",
+    "- Si la question porte sur la fin d\x27inscription / deadline : réponds uniquement sur la date limite du 21 Décembre 2026 (et l\x27acompte avant le 21 Décembre).",
+    "- Si la question porte sur le numéro Mobile Money / comment envoyer l\x27argent : donne UNIQUEMENT les numéros présents dans le PDF et Valisoa Tiavina Léonard, ne récite PAS les tarifs Option 1 / Option 2.",
+    "- Si la question porte sur un tarif / Option 1 / Option 2 : réponds uniquement sur les prix et l\x27acompte.",
+    "- INTERDICTION ABSOLUE : n\x27utilise JAMAIS le mot \"Tompoko\", n\x27écris JAMAIS de prénom ni \"Ami\", ne recopie JAMAIS de texte brut du PDF (pas de --- Page 1 ---).",
+    "- ACTIONS AUTORISÉES (choisis UNIQUEMENT une de ces 3 valeurs pour la clé action) : ANSWER_DIRECT (pour toute question couverte par le PDF ou l\x27événement), SEND_SEQUENCE (si le prospect demande les infos générales/séquence pour la première fois), ESCALATE_SILENT (UNIQUEMENT si hors-sujet, personnel, preuve de paiement, ou tarif spécial 66 000 Ar).",
     "CONSIGNES : " + String(eventCfg.mainInstruction || "").slice(0, 2500),
     "PDF / RÉFÉRENTIEL : " + (pdfSnippet || "Aucun"),
     "SÉQUENCE DÉJÀ ENVOYÉE : " + (alreadyInformed ? "OUI" : "NON"),
-    "HISTORIQUE :
-" + historyText,
+    "HISTORIQUE :\n" + historyText,
     "MESSAGE : " + JSON.stringify(text),
     "Réponds UNIQUEMENT en JSON sur une ligne avec les clés action, forceResend, category, badge, reply."
-  ].join("
-");
+  ].join("\n");
   const model = String(cfg.geminiModel || "gemini-3.5-flash-lite").trim();
   try {
     const endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent?key=" + encodeURIComponent(apiKey);
@@ -582,7 +562,7 @@ async function decideWithGemini({ cfg, eventCfg, text, alreadyInformed, firstNam
       const raw = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text;
       const parsed = parseGeminiDecision(raw);
       if (parsed && parsed.action) {
-        if (parsed.action !== "ESCALATE_SILENT" && parsed.reply && /---s*pages*d+|base de connaissances ia/i.test(parsed.reply)) {
+        if (parsed.action !== "ESCALATE_SILENT" && parsed.reply && /---\s*page\s*\d+|base de connaissances ia/i.test(parsed.reply)) {
           return { action: "ANSWER_DIRECT", reply: buildFallbackDirectAnswer(text, firstName, eventCfg) };
         }
         if (parsed.action === "ANSWER_DIRECT" && !parsed.reply) {
@@ -594,9 +574,6 @@ async function decideWithGemini({ cfg, eventCfg, text, alreadyInformed, firstNam
       }
     }
   } catch (_) {}
-  if (isStandaloneKeyword || wantsFullSequence) {
-    return { action: "SEND_SEQUENCE", forceResend: true };
-  }
   if (isCoveredQuestion) {
     return { action: "ANSWER_DIRECT", reply: buildFallbackDirectAnswer(text, firstName, eventCfg) };
   }
