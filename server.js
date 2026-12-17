@@ -15,6 +15,7 @@ app.use((req, res, next) => {
 
 const PORT = process.env.PORT || 10000;
 const GRAPH_API = 'https://graph.facebook.com/v21.0';
+const RTDB_URL = "https://moonlight-messenger-bot-default-rtdb.firebaseio.com";
 const FIREBASE_PROJECT_ID = "moonlight-messenger-bot";
 const FIREBASE_API_KEY = "AIzaSyBn7QdOoLUbdRdnCD2zd0a_ApqFnecSC5M";
 const FALLBACK_CONFIG = {
@@ -224,9 +225,21 @@ function resolveActiveEvent(cfg) {
 
 async function getLiveConfig() {
   const now = Date.now();
-  if (!FIREBASE_PROJECT_ID || !FIREBASE_API_KEY) return cachedConfig;
-  if (now - lastConfigFetchMs < 6000) return cachedConfig;
+  if (now - lastConfigFetchMs < 120000) return cachedConfig;
   lastConfigFetchMs = now;
+  if (RTDB_URL) {
+    try {
+      const res = await fetch(RTDB_URL + "/moonlight_bot/config.json");
+      if (!res.ok) return cachedConfig;
+      const data = await res.json();
+      if (data && typeof data === "object") {
+        cachedConfig = { ...FALLBACK_CONFIG, ...data };
+        lastConfigSyncIso = data.updatedAt || new Date().toISOString();
+      }
+    } catch (err) { console.warn("[RTDB Sync Warning]", err.message); }
+    return cachedConfig;
+  }
+  if (!FIREBASE_PROJECT_ID || !FIREBASE_API_KEY) return cachedConfig;
   try {
     const url = "https://firestore.googleapis.com/v1/projects/" + encodeURIComponent(FIREBASE_PROJECT_ID) + "/databases/(default)/documents/moonlight_bot/config?key=" + encodeURIComponent(FIREBASE_API_KEY);
     const res = await fetch(url);
@@ -244,9 +257,22 @@ async function getLiveConfig() {
 
 async function getFirestoreProspectState(cycleKey) {
   if (informedUsers.has(cycleKey)) return true;
+  const safeId = cycleKey.replace(/[^a-zA-Z0-9_-]/g, "_");
+  if (RTDB_URL) {
+    try {
+      const res = await fetch(RTDB_URL + "/moonlight_prospects/" + encodeURIComponent(safeId) + ".json");
+      if (res.ok) {
+        const d = await res.json();
+        if (d && d.sequenceSent === true) {
+          informedUsers.add(cycleKey);
+          return true;
+        }
+      }
+    } catch (_) {}
+    return false;
+  }
   if (!FIREBASE_PROJECT_ID || !FIREBASE_API_KEY) return false;
   try {
-    const safeId = cycleKey.replace(/[^a-zA-Z0-9_-]/g, "_");
     const url = "https://firestore.googleapis.com/v1/projects/" + encodeURIComponent(FIREBASE_PROJECT_ID) + "/databases/(default)/documents/moonlight_prospects/" + encodeURIComponent(safeId) + "?key=" + encodeURIComponent(FIREBASE_API_KEY);
     const res = await fetch(url);
     if (res.ok) {
@@ -262,15 +288,28 @@ async function getFirestoreProspectState(cycleKey) {
 
 async function markProspectInformed(cycleKey, fullName) {
   informedUsers.add(cycleKey);
+  const safeId = cycleKey.replace(/[^a-zA-Z0-9_-]/g, "_");
+  if (RTDB_URL) {
+    try {
+      await fetch(RTDB_URL + "/moonlight_prospects/" + encodeURIComponent(safeId) + ".json", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ subscriberName: String(fullName || "Abonné"), sequenceSent: true, updatedAt: new Date().toISOString() }) });
+    } catch (_) {}
+    return;
+  }
   if (!FIREBASE_PROJECT_ID || !FIREBASE_API_KEY) return;
   try {
-    const safeId = cycleKey.replace(/[^a-zA-Z0-9_-]/g, "_");
     const url = "https://firestore.googleapis.com/v1/projects/" + encodeURIComponent(FIREBASE_PROJECT_ID) + "/databases/(default)/documents/moonlight_prospects/" + encodeURIComponent(safeId) + "?key=" + encodeURIComponent(FIREBASE_API_KEY);
     await fetch(url, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fields: { subscriberName: { stringValue: String(fullName || "Abonné") }, sequenceSent: { booleanValue: true }, updatedAt: { stringValue: new Date().toISOString() } } }) });
   } catch (_) {}
 }
 
 async function pushUrgentToFirestore(item) {
+  if (RTDB_URL) {
+    try {
+      const id = "urg_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
+      await fetch(RTDB_URL + "/moonlight_urgent/" + encodeURIComponent(id) + ".json", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, psid: String(item.psid || ""), subscriberName: String(item.subscriberName || "Abonné"), category: String(item.category || "Captures & Paiements"), badge: String(item.badge || "💳 Preuve paiement"), messagePreview: String(item.messagePreview || ""), reference: String(item.reference || "À vérifier"), status: "En attente", note: "", time: String(item.time || getMadagascarTimeStr()), createdAt: new Date().toISOString() }) });
+    } catch (err) { console.warn("[RTDB Urgent Error]", err.message); }
+    return;
+  }
   if (!FIREBASE_PROJECT_ID || !FIREBASE_API_KEY) return;
   try {
     const url = "https://firestore.googleapis.com/v1/projects/" + encodeURIComponent(FIREBASE_PROJECT_ID) + "/databases/(default)/documents/moonlight_urgent?key=" + encodeURIComponent(FIREBASE_API_KEY);
