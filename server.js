@@ -405,6 +405,8 @@ function sanitizeCleanReply(text) {
   let s = String(text || "").trim();
   s = s.split("mi}}}" + String.fromCharCode(47) + "asiana").join("manontany");
   s = s.replace(/hanakanana ny the toerana/gi, "hihazonana ny toerana");
+  s = s.replace(/\bfanomezana\s+gaga\b/gi, "cadeaux surprises");
+  s = s.replace(/\bLive\b/gi, "Live");
   s = s.replace(/}}}/g, "");
   return s.trim();
 }
@@ -502,16 +504,25 @@ function buildFallbackDirectAnswer(text, firstName, eventCfg) {
   if (/(inona ny vaovao|vaovao)/i.test(lower)) {
     return "Misy ny " + progName + " atao ny 23 sy 24 Décembre 2026 (hariva, ora eto Madagasikara) miaraka amin'ny Replay. Ny 21 Décembre 2026 no faran'ny inscription ary daty farany handefasana ny ambin'ny paiement. Inona no tianao ho fantarina manokana ?";
   }
+  if (/(maninona|pourquoi|mila\s+écouteurs|mila\s+ecouteurs|mila\s+casque)/i.test(lower) && /(écouteurs|ecouteurs|casque)/i.test(lower)) {
+    return "Ho an'ny pratique manifestation en direct no ilàna écouteurs mba hifantohana tsara amin'ny séance.\n\nAza matahotra";
+  }
   if (/(fitaovana|outils|matériel|materiel|préparer|preparer|anomana|casque|écouteurs|ecouteurs|cahier|stylo|ilaina)/.test(lower)) {
-    return "Ny fitaovana ilaina dia kahie (cahier), stylo ary casque na écouteurs mba hihainoana tsara mandritra ireo fivoriana 2 hariva.";
+    return "Ny fitaovana ilaina dia kahie (cahier), stylo ary casque na écouteurs mba hihainoana tsara mandritra ireo Live 2 hariva.";
   }
   if (/(faran'ny\s*inscription|fin\s*d'inscription|cl[oô]ture|deadline|daty\s*farany|hatramin'ny\s*oviana)/i.test(lower)) {
-    return "Ny 21 Décembre 2026 no faran'ny inscription ary daty farany handefasana ny ambin'ny paiement. Azonao atao ny mandefa acompte 30 000 Ar mialoha mba hitazonana ny toerana, dia ny 21 Décembre 2026 farafahatarany ny ambiny. Ny fivoriana kosa dia ny 23 sy 24 Décembre 2026.";
+    return "Ny 21 Décembre 2026 no faran'ny inscription ary daty farany handefasana ny ambin'ny paiement. Azonao atao ny mandefa acompte 30 000 Ar mialoha mba hitazonana ny toerana, dia ny 21 Décembre 2026 farafahatarany ny ambiny. Ny Live kosa dia ny 23 sy 24 Décembre 2026.";
   }
   if (/(mobile money|numéro|numero|laharana|handefa vola|handefasana vola|envoyer l'argent|mvola|airtel|orange|frais\s*de\s*transfert|frais)/i.test(lower) && !/(option\s*1|option\s*2|ohatrinona|prix|tarif)/i.test(lower)) {
     return "Ireto ny laharana handefasana ny paiement : " + numsLine + ". Anarana misoratra aminy : Valisoa Tiavina Léonard. Aza adino ny mandefa capture na référence rehefa vita ny paiement 🙏";
   }
-  if (/(option\s*1|option\s*2|prix|ohatrinona|firy|tarif|acompte|vidiny)/i.test(lower)) {
+  if (/option\s*2/i.test(lower)) {
+    return "Option 2 (Pack Complet à 149 000 Ar) : fidirana feno amin'ireo 2 soirées Live MONEYFEST (23 & 24 Décembre 2026), Workbook, Replay, ary fidirana feno amin'ny Replay sy ny fitaovana avy amin'ny Atelier Déblocage Ara-bola (8 Décembre). Azonao atao ny mandefa acompte 30 000 Ar mialoha mba hitazonana ny toerana, ary ny 21 Décembre 2026 no faran'ny inscription sy daty farany handefasana ny ambin'ny paiement.";
+  }
+  if (/option\s*1/i.test(lower)) {
+    return "Option 1 (MONEYFEST Live à 85 200 Ar) : fidirana feno amin'ireo 2 soirées Live MONEYFEST (23 & 24 Décembre 2026), Workbook, cadeaux surprises ary Replay feno. Azonao atao ny mandefa acompte 30 000 Ar mialoha mba hitazonana ny toerana, ary ny 21 Décembre 2026 no faran'ny inscription sy daty farany handefasana ny ambin'ny paiement.";
+  }
+  if (/(prix|ohatrinona|firy|tarif|acompte|vidiny)/i.test(lower)) {
     return "Option 1 : 85 200 Ar • Option 2 : 149 000 Ar. Azonao atao ny mandefa acompte 30 000 Ar mialoha mba hitazonana ny toerana, ary ny 21 Décembre 2026 no faran'ny inscription sy daty farany handefasana ny ambin'ny paiement.";
   }
   if (/(daty|ora|horaire|replay|rahoviana|23\s*(sy|et|&)\s*24)/i.test(lower)) {
@@ -561,7 +572,8 @@ async function decideWithGemini({ cfg, eventCfg, text, alreadyInformed, firstNam
     "- Évite de répéter mot pour mot la même phrase que dans l'historique récent : adapte ta réponse à la nouvelle formulation du prospect et au contexte.",
     "- Si la question porte sur la fin d'inscription / acompte : explique clairement que le 21 Décembre 2026 est la fin des inscriptions et la date limite pour envoyer le reste du paiement, et qu'on peut envoyer un acompte de 30 000 Ar avant cette date pour réserver sa place puis régler le reste au plus tard le 21 Décembre.",
     "- Si la question porte sur le numéro Mobile Money / comment envoyer l'argent : donne UNIQUEMENT les numéros présents dans le PDF et Valisoa Tiavina Léonard, ne récite PAS les tarifs Option 1 / Option 2.",
-    "- Si la question porte sur un tarif / Option 1 / Option 2 : réponds uniquement sur les prix et l'acompte.",
+    "- Si la question porte sur un tarif / Option 1 / Option 2 : réponds uniquement sur les prix et l'acompte (et si on demande spécifiquement l'Option 2 ou ses détails, détaille bien l'Option 2 à 149 000 Ar : 2 soirées Live MONEYFEST des 23 & 24 Décembre 2026 + Workbook + Replay + accès complet au Replay et outils de l'Atelier Déblocage Ara-bola du 8 Décembre, acompte 30 000 Ar possible avant le 21 Décembre et solde au plus tard le 21 Décembre 2026).",
+    "- Garde toujours \"cadeaux surprises\" (ou \"cadeau surprise\") en français et utilise toujours \"Live\" (jamais \"Live\").",
     "- INTERDICTION ABSOLUE : n'utilise JAMAIS le mot \"Tompoko\", n'écris JAMAIS de prénom ni \"Ami\", ne recopie JAMAIS de texte brut du PDF (pas de --- Page 1 ---), et vérifie chaque mot malgache pour qu'il soit propre et compréhensible.",
     "- ACTIONS AUTORISÉES (choisis UNIQUEMENT une de ces 3 valeurs pour la clé action) : ANSWER_DIRECT (pour toute question couverte par le PDF ou l'événement), SEND_SEQUENCE (si le prospect demande les infos générales/séquence ou info complet), ESCALATE_SILENT (UNIQUEMENT si hors-sujet, personnel, preuve de paiement, ou tarif spécial 66 000 Ar).",
     "CONSIGNES : " + String(eventCfg.mainInstruction || "").slice(0, 2500),
@@ -570,6 +582,7 @@ async function decideWithGemini({ cfg, eventCfg, text, alreadyInformed, firstNam
     "HISTORIQUE :\n" + historyText,
     "MESSAGE : " + JSON.stringify(text),
     "Réponds UNIQUEMENT en JSON sur une ligne avec les clés action, forceResend, category, badge, reply."
+    "- Si la question demande pourquoi on a besoin d'écouteurs (ex: maninona no mila écouteurs / pourquoi écouteurs) : explique simplement en malgache naturel que c'est pour la pratique de manifestation en direct (sans copier mot pour mot l'exemple et sans phrase d'invitation), et termine par \"Aza matahotra\".",
   ].join("\n");
   const model = String(cfg.geminiModel || "gemini-3.5-flash-lite").trim();
   try {
