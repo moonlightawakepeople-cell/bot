@@ -529,7 +529,7 @@ async function decideWithGemini({ cfg, eventCfg, text, alreadyInformed, firstNam
   if (!isSpecificQuestion && kwInfo.matchedKeyword && (!alreadyInformed || wantsResend)) {
     return { action: "SEND_SEQUENCE", forceResend: wantsResend };
   }
-  const isCoveredQuestion = isSpecificQuestion || /?|inona|intéressé|interesse|liana|event|money|info|momba azy|antsipiriany|programme|ianarana|manifeste|hiditra/.test(lower);
+  const isCoveredQuestion = isSpecificQuestion || /\?|inona|intéressé|interesse|liana|event|money|info|momba azy|antsipiriany|programme|ianarana|manifeste|hiditra/.test(lower);
   if (!apiKey) {
     if (isCoveredQuestion) {
       return { action: "ANSWER_DIRECT", reply: buildFallbackDirectAnswer(text, firstName, eventCfg) };
