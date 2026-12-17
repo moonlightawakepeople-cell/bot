@@ -581,7 +581,7 @@ async function decideWithGemini({ cfg, eventCfg, text, alreadyInformed, firstNam
     "SÉQUENCE DÉJÀ ENVOYÉE : " + (alreadyInformed ? "OUI" : "NON"),
     "HISTORIQUE :\n" + historyText,
     "MESSAGE : " + JSON.stringify(text),
-    "Réponds UNIQUEMENT en JSON sur une ligne avec les clés action, forceResend, category, badge, reply."
+    "Réponds UNIQUEMENT en JSON sur une ligne avec les clés action, forceResend, category, badge, reply.",
     "- Si la question demande pourquoi on a besoin d'écouteurs (ex: maninona no mila écouteurs / pourquoi écouteurs) : explique simplement en malgache naturel que c'est pour la pratique de manifestation en direct (sans copier mot pour mot l'exemple et sans phrase d'invitation), et termine par \"Aza matahotra\".",
   ].join("\n");
   const model = String(cfg.geminiModel || "gemini-3.5-flash-lite").trim();
