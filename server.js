@@ -29,7 +29,7 @@ const FALLBACK_CONFIG = {
   "pages": [
     {
       "accessToken": "EAAOVcUtfjYIBTAaZCkF9EQJ0xftJwlvedJ8tuiqLe7LPCCzFCxQX3jZAwZBwcPejsEDEs07c8lZAmC7deFUB64uULnnRTJOFRxRSQci8De9fqIsMCKVWKreFikRZCJkD4cPvs1G77axDZC9QiSZBNkZClNMqAW5yktWBH0f5tlz88qZA5Yt8CekSxO39jak9RF8MNKPvSP09V5KKb34XXg2mlZCgZDZD",
-      "active": false,
+      "active": true,
       "id": "p_academy",
       "name": "Moonlight Montorium Académie",
       "pageId": "716369475129775"
