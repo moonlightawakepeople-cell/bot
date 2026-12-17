@@ -545,7 +545,7 @@ async function decideWithGemini({ cfg, eventCfg, text, alreadyInformed, firstNam
     return { action: "SEND_SEQUENCE", forceResend: false };
   }
   const isSpecificQuestion = /(faran'nys*inscription|fins*d'inscription|cl[oô]ture|deadline|datys*farany|mobile money|numéro|numero|laharana|handefa vola|handefasana vola|envoyer l'argent|mvola|airtel|orange|frais|options*1|options*2|prix|ohatrinona|firy|tarif|acompte|vidiny|fitaovana|outils|matériel|materiel|préparer|preparer|casque|écouteurs|ecouteurs|cahier|stylo|daty|ora|horaire|replay)/i.test(lower);
-  const isCoveredQuestion = isSpecificQuestion || /?|inona|vaovao|intéressé|interesse|liana|event|money|info|momba azy|antsipiriany|programme|ianarana|manifeste|hiditra/.test(lower);
+  const isCoveredQuestion = isSpecificQuestion || lower.includes(String.fromCharCode(63)) || /(inona|vaovao|intéressé|interesse|liana|event|money|info|momba azy|antsipiriany|programme|ianarana|manifeste|hiditra)/.test(lower);
   if (!apiKey) {
     if (isCoveredQuestion) {
       return { action: "ANSWER_DIRECT", reply: buildFallbackDirectAnswer(text, firstName, eventCfg) };
