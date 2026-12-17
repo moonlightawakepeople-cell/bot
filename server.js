@@ -36,7 +36,7 @@ const FALLBACK_CONFIG = {
     },
     {
       "accessToken": "EAAOVcUtfjYIBTBjBgDw9bSjf1yZA5bBwAR7zuR3H8L0PV9NkxbZBAO9e1QXMsqb1dyMRPlnAXZAeODhsIBgJhIrzOmVb92f3AkyGNhMPP74BfZB1FhNRKAJVU4apVaLHrZAIm8hkGD50nrI6od3oCaMkZCe12qD43rPlWX3jp8RzXSUgcxWUmToaO9GZB216ZBOpEIc6rNJRCq9VD7UxTVGxxgZDZD",
-      "active": false,
+      "active": true,
       "id": "p_transcendence",
       "name": "Moonlight Transcendance",
       "pageId": "824220444107635"
