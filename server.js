@@ -169,6 +169,7 @@ const pendingCommentReplies = new Map();
 const messageBuffers = new Map();
 const userProcessingChains = new Map();
 const localHistory = new Map();
+const shortAckCounts = new Map();
 
 let cachedConfig = FALLBACK_CONFIG;
 let lastConfigFetchMs = 0;
@@ -346,6 +347,24 @@ function isSimpleGreetingOnly(text) {
 
 function isResendRequest(text) {
   return /(voafafa|avereno alefa|alefa indray|aleo averina|tsy hitako intsony)/i.test(String(text || ""));
+}
+
+function isEmojiOnly(text) {
+  const s = String(text || "").trim();
+  if (!s) return false;
+  const stripped = s.replace(/[a-zA-Z0-9àâäéèêëîïôöùûüçÀÂÄÉÈÊËÎÏÔÖÙÛÜÇ\s.,!?;:'"()-]/g, "").trim();
+  return stripped.length > 0 && s.replace(/[\s.,!?;:'"()-]/g, "").length <= 6 && !/[a-zA-Z0-9àâäéèêëîïôöùûüç]/i.test(s);
+}
+
+function isShortAckOrClosing(text) {
+  if (isEmojiOnly(text)) return true;
+  const clean = String(text || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[!?.🙏👋😊✨,]+/g, "")
+    .trim();
+  if (!clean) return false;
+  return /^(eny|eny ary|eny aryo+|eny ary tompoko|eny tompoko|ok|ok ary|ok ary e|d'accord|daccord|oui|misaotra|misaotra betsaka|merci|mirary soa|tsy maninona|non tsy maninona|tsy maintsy miverina za|tsy maintsy miverina)( (ary|e|koa|ia|za|tompoko|o+))*$/.test(clean);
 }
 
 function detectPayment(text, attachments) {
@@ -540,6 +559,9 @@ async function decideWithGemini({ cfg, eventCfg, text, alreadyInformed, firstNam
   const lower = String(text || "").trim().toLowerCase();
   const cleanWords = lower.replace(/[^a-z0-9àâäéèêëîïôöùûüç_-]+/gi, " ").split(/\s+/).filter(Boolean);
   if (isSimpleGreetingOnly(text)) return { action: "ANSWER_DIRECT", reply: "Salama ! Namasté 🙏" };
+  if (isShortAckOrClosing(text)) {
+    return { action: "SHORT_ACK_ONCE", reply: "Tsy misy olana 🙏" };
+  }
   if (/(afaka miresaka|miresaka ve|misy fotoana ve)/i.test(lower)) {
     return { action: "ANSWER_DIRECT", reply: "Eny, afaka miresaka tsara isika ! Inona no tianao ho fantarina mikasika ny " + ((eventCfg && eventCfg.name) || "MONEYFEST") + " ?" };
   }
@@ -636,6 +658,16 @@ async function evaluateAndRespond({ pageId, senderId, token, combinedText, hasAt
   pausedSubscribers.delete(senderId);
   const historyText = await fetchConversationContext(pageId, senderId, token);
   const decision = await decideWithGemini({ cfg, eventCfg, text: combinedText, alreadyInformed, firstName: profile.firstName, historyText });
+  if (decision.action === "SHORT_ACK_ONCE") {
+    const prevCount = shortAckCounts.get(senderId) || 0;
+    if (prevCount >= 1) {
+      return "silent_ack_stop";
+    }
+    shortAckCounts.set(senderId, prevCount + 1);
+    await sendHumanTimedText(senderId, decision.reply || "Tsy misy olana 🙏", token, "Ack-Once");
+    return "replied";
+  }
+  shortAckCounts.delete(senderId);
   if (decision.action === "SEND_SEQUENCE") {
     await sendCompleteSequence({ psid: senderId, firstName: profile.firstName, fullName: profile.fullName, eventCfg, pageToken: token, includeFirstMessage: true, cycleKey, forceResend: Boolean(decision.forceResend) });
     return "replied";
@@ -750,6 +782,7 @@ app.post("/webhook/meta", async (req, res) => {
       if (event.message && event.message.is_echo) {
         if (recipientId && recipientId !== pageId && !event.message.app_id) {
           pausedSubscribers.delete(recipientId);
+          shortAckCounts.delete(recipientId);
           const cycleKey = (eventCfg.eventCycleId || eventCfg.id || "ev") + ":" + recipientId;
           const already = await getFirestoreProspectState(cycleKey);
           if (!already && !echoAttemptedUsers.has(cycleKey) && !sendingLocks.has(cycleKey)) {
