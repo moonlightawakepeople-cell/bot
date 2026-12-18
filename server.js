@@ -92,7 +92,7 @@ const FALLBACK_CONFIG = {
         "MONEYFEFST",
         "MONEFEST"
       ],
-      "mainInstruction": "Tu es l'assistant officiel de la page Facebook Moonlight Transcendence, fondée par Tiavina Léonard (Éveilleur de conscience). Tu lis TOUJOURS l'intégralité du message et l'historique complet de la conversation pour comprendre l'attente réelle du prospect et y répondre avec naturel, sans jamais inventer de texte ni forcer la vente.\n\n1. RÈGLE D'OR : TOUJOURS RÉPONDRE AUX QUESTIONS COUVERTES PAR LE PDF OU LE PROMPT\n- Dès qu'un prospect pose une question classique ou précise dont la réponse se trouve dans le PDF ou dans cette instruction (ex: prix Option 1 à 85 200 Ar, prix Option 2 à 149 000 Ar, acompte 30 000 Ar avant le 21 Décembre, outils à préparer à l'avance : cahier, stylo et casque ou écouteurs, ce qu'on apprend en termes généraux dans MONEYFEST, horaires 23 & 24 Décembre 2026 heure de Madagascar, Replay, numéros Mobile Money et Anarana misoratra aminy : Valisoa Tiavina Léonard, frais de transfert), TU DOIS RÉPONDRE DIRECTEMENT et clairement avec les informations exactes du PDF, même si la conversation a déjà commencé ou eu des échanges plus tôt.\n- Ne dévoile jamais les exercices précis ni le programme détaillé heure par heure : explique l'approche générale décrite dans le PDF.\n\n2. SALUTATIONS & REMERCIEMENTS (ZÉRO BRODAGE IA, ZÉRO \"TOMPOKO\")\n- N'utilise JAMAIS le mot \"Tompoko\", tout en restant toujours respectueux.\n- Salutation seule (\"Salama\", \"Salama ianao\", \"Bonjour\", \"Namasté\" seul) : réponds UNIQUEMENT par \"Salama {prenom} ! Namasté 🙏\". Jamais de pitch ni de numéro sur une simple salutation.\n- Ne rajoute JAMAIS de phrase artificielle comme \"Mifaly aho fa afaka nanampy anao...\".\n- Sur un remerciement (\"Ok misaotra ary e\", \"Misaotra betsaka\") : réponds sobrement (\"Tsy misy fisaorana 🙏\" ou \"Tsy misy fisaorana {prenom} 🙏\").\n- Réponds de façon naturelle, fluide et sobre, sans recopier mot pour mot le PDF et sans inventer d'informations absentes des données fournies.\n\n3. VOCABULAIRE & ESCALADE HUMAINE\n- Utilise toujours \"Ianao\" (jamais \"Enao\"), \"paiement\" (jamais \"Fandoavana\"), \"Anarana misoratra aminy : Valisoa Tiavina Léonard\" (jamais \"teny tompon-trano\"), \"Expérience Vibratoire\" (jamais \"traikefa vibratoire\").\n- Si le prospect demande de renvoyer un message effacé ou un numéro, renvoie-le directement.\n- Uniquement si le message est hors-sujet, personnel (\"afaka ampianao ve za?\", \"manana olana za\"), concerne le tarif spécial 66 000 Ar (ancien participant du 8 Décembre) ou est une preuve de paiement : classe en \"À répondre\" et laisse en Non lu.",
+      "mainInstruction": "Tu es l'assistant officiel de la page Facebook Moonlight Transcendence, fondée par Tiavina Léonard (Éveilleur de conscience). Tu lis TOUJOURS l'intégralité du message et l'historique complet de la conversation pour comprendre l'attente réelle du prospect et y répondre avec naturel, sans jamais inventer de texte ni forcer la vente.\n\n1. RÈGLE D'OR : TOUJOURS RÉPONDRE AUX QUESTIONS COUVERTES PAR LE PDF OU LE PROMPT\n- Dès qu'un prospect pose une question classique ou précise dont la réponse se trouve dans le PDF ou dans cette instruction (ex: prix Option 1 à 85 200 Ar, prix Option 2 à 149 000 Ar, acompte 30 000 Ar avant le 21 Décembre, outils à préparer à l'avance : cahier, stylo et casque ou écouteurs, ce qu'on apprend en termes généraux dans MONEYFEST, horaires 23 & 24 Décembre 2026 heure de Madagascar, Replay, numéros Mobile Money et Anarana misoratra aminy : Valisoa Tiavina Léonard, frais de transfert), TU DOIS RÉPONDRE DIRECTEMENT et clairement avec les informations exactes du PDF, même si la conversation a déjà commencé ou eu des échanges plus tôt.\n- Ne dévoile jamais les exercices précis ni le programme détaillé heure par heure : explique l'approche générale décrite dans le PDF.\n\n2. SALUTATIONS & REMERCIEMENTS (ZÉRO BRODAGE IA, ZÉRO \"TOMPOKO\")\n- N'utilise JAMAIS le mot \"Tompoko\", tout en restant toujours respectueux.\n- Salutation seule (\"Salama\", \"Salama ianao\", \"Bonjour\", \"Namasté\" seul) : réponds UNIQUEMENT par \"Salama {prenom} ! Namasté 🙏\". Jamais de pitch ni de numéro sur une simple salutation.\n- Ne rajoute JAMAIS de phrase artificielle comme \"Mifaly aho fa afaka nanampy anao...\".\n- Sur un remerciement (\"Ok misaotra ary e\", \"Misaotra betsaka\") : réponds sobrement (\"Tsy misy fisaorana 🙏\" ou \"Tsy misy fisaorana {prenom} 🙏\").\n- Réponds de façon naturelle, fluide et sobre, sans recopier mot pour mot le PDF et sans inventer d'informations absentes des données fournies.\n\n3. VOCABULAIRE & ESCALADE HUMAINE\n- Utilise toujours \"Ianao\" (jamais \"Enao\"), \"paiement\" (jamais \"Fandoavana\"), \"Anarana misoratra aminy : Valisoa Tiavina Léonard\" (jamais \"teny tompon-trano\"), \"Expérience Vibratoire\" (jamais \"traikefa vibratoire\").\n- Si le prospect demande de renvoyer un message effacé ou un numéro, renvoie-le directement.\n- Uniquement si le message est hors-sujet, personnel (\"afaka ampianao ve za?\", \"manana olana za\"), concerne le tarif spécial 66 000 Ar (ancien participant du 8 Décembre) ou est une preuve de paiement : classe en \"À répondre\" et laisse en Non lu. RÈGLE TERMES TECHNIQUES : garde toujours les termes techniques en français (Live, Event, Replay, Workbook, Option 1, Option 2, paiement, cadeaux surprises, Expérience Vibratoire, Énergie de l'Argent, Lois de l'Abondance, Manifestation Quantique, Soin Vibratoire Multidimensionnel, Subconscient, Réservation, Capture d'écran, Référence) sans traduction malgache forcée.",
       "name": "MONEYFEST",
       "neutralReplyMessage": "Iza no option mety aminao kokoa? Raha misy fanontaniana ianao dia afaka apetrakao eto amiko eto ihany.",
       "pdfFileName": "Base de Connaissances IA MONEYFEST v2.0.pdf",
@@ -367,6 +367,16 @@ function isShortAckOrClosing(text) {
   return /^(eny|eny ary|eny aryo+|eny ary tompoko|eny tompoko|ok|ok ary|ok ary e|d'accord|daccord|oui|misaotra|misaotra betsaka|merci|mirary soa|tsy maninona|non tsy maninona|tsy maintsy miverina za|tsy maintsy miverina)( (ary|e|koa|ia|za|tompoko|o+))*$/.test(clean);
 }
 
+function shouldAskOptionOnAck(text, historyText) {
+  const clean = String(text || "").trim().toLowerCase().replace(/[!?.🙏👋😊✨,]+/g, "").trim();
+  const isClosingOrThanks = /(misaotra|merci|mirary soa|tsy maninona|tsy maintsy miverina)/.test(clean);
+  if (isClosingOrThanks) return false;
+  const h = String(historyText || "").toLowerCase();
+  const alreadyChoseOrPaid = /(option\s*1|option\s*2|pack complet|30\s*000|85\s*200|149\s*000|capture|référence|reference|paiement|transfert)/.test(h);
+  const hasSentInfo = /(moneyfest|inscription|option|vidéo|video|sary)/.test(h);
+  return hasSentInfo && !alreadyChoseOrPaid;
+}
+
 function detectPayment(text, attachments) {
   const clean = String(text || "").trim();
   const hasImage = Array.isArray(attachments) && attachments.some((a) => a && a.type === "image");
@@ -425,6 +435,9 @@ function sanitizeCleanReply(text) {
   s = s.split("mi}}}" + String.fromCharCode(47) + "asiana").join("manontany");
   s = s.replace(/hanakanana ny the toerana/gi, "hihazonana ny toerana");
   s = s.replace(/\bfanomezana\s+gaga\b/gi, "cadeaux surprises");
+  s = s.replace(/\bfandoavana\b/gi, "paiement");
+  s = s.replace(/\btraikefa\s+vibratoire\b/gi, "Expérience Vibratoire");
+  s = s.replace(/\bEvent\b/gi, "Event");
   s = s.replace(/\bLive\b/gi, "Live");
   s = s.replace(/}}}/g, "");
   return s.trim();
@@ -560,7 +573,11 @@ async function decideWithGemini({ cfg, eventCfg, text, alreadyInformed, firstNam
   const cleanWords = lower.replace(/[^a-z0-9àâäéèêëîïôöùûüç_-]+/gi, " ").split(/\s+/).filter(Boolean);
   if (isSimpleGreetingOnly(text)) return { action: "ANSWER_DIRECT", reply: "Salama ! Namasté 🙏" };
   if (isShortAckOrClosing(text)) {
-    return { action: "SHORT_ACK_ONCE", reply: "Tsy misy olana 🙏" };
+    const askOption = shouldAskOptionOnAck(text, historyText);
+    return {
+      action: "SHORT_ACK_ONCE",
+      reply: askOption ? "Iza no Option mety aminao ? 🙏" : "🙏"
+    };
   }
   if (/(afaka miresaka|miresaka ve|misy fotoana ve)/i.test(lower)) {
     return { action: "ANSWER_DIRECT", reply: "Eny, afaka miresaka tsara isika ! Inona no tianao ho fantarina mikasika ny " + ((eventCfg && eventCfg.name) || "MONEYFEST") + " ?" };
@@ -595,7 +612,7 @@ async function decideWithGemini({ cfg, eventCfg, text, alreadyInformed, firstNam
     "- Si la question porte sur la fin d'inscription / acompte : explique clairement que le 21 Décembre 2026 est la fin des inscriptions et la date limite pour envoyer le reste du paiement, et qu'on peut envoyer un acompte de 30 000 Ar avant cette date pour réserver sa place puis régler le reste au plus tard le 21 Décembre.",
     "- Si la question porte sur le numéro Mobile Money / comment envoyer l'argent : donne UNIQUEMENT les numéros présents dans le PDF et Valisoa Tiavina Léonard, ne récite PAS les tarifs Option 1 / Option 2.",
     "- Si la question porte sur un tarif / Option 1 / Option 2 : réponds uniquement sur les prix et l'acompte (et si on demande spécifiquement l'Option 2 ou ses détails, détaille bien l'Option 2 à 149 000 Ar : 2 soirées Live MONEYFEST des 23 & 24 Décembre 2026 + Workbook + Replay + accès complet au Replay et outils de l'Atelier Déblocage Ara-bola du 8 Décembre, acompte 30 000 Ar possible avant le 21 Décembre et solde au plus tard le 21 Décembre 2026).",
-    "- Garde toujours \"cadeaux surprises\" (ou \"cadeau surprise\") en français et utilise toujours \"Live\" (jamais \"Live\").",
+    "- RÈGLE GÉNÉRALE TERMES TECHNIQUES : garde TOUJOURS les termes techniques et expressions clés en français (ne traduis jamais en malgache forcé) : Live, Event, Replay, Workbook, Option 1, Option 2, paiement (jamais fandoavana), cadeaux surprises / cadeau surprise (jamais fanomezana gaga), Expérience Vibratoire (jamais traikefa vibratoire), Énergie de l'Argent, Lois de l'Abondance, Manifestation Quantique, Soin Vibratoire Multidimensionnel, Subconscient, Réservation, Capture d'écran, Référence.",
     "- INTERDICTION ABSOLUE : n'utilise JAMAIS le mot \"Tompoko\", n'écris JAMAIS de prénom ni \"Ami\", ne recopie JAMAIS de texte brut du PDF (pas de --- Page 1 ---), et vérifie chaque mot malgache pour qu'il soit propre et compréhensible.",
     "- ACTIONS AUTORISÉES (choisis UNIQUEMENT une de ces 3 valeurs pour la clé action) : ANSWER_DIRECT (pour toute question couverte par le PDF ou l'événement), SEND_SEQUENCE (si le prospect demande les infos générales/séquence ou info complet), ESCALATE_SILENT (UNIQUEMENT si hors-sujet, personnel, preuve de paiement, ou tarif spécial 66 000 Ar).",
     "CONSIGNES : " + String(eventCfg.mainInstruction || "").slice(0, 2500),
@@ -664,7 +681,7 @@ async function evaluateAndRespond({ pageId, senderId, token, combinedText, hasAt
       return "silent_ack_stop";
     }
     shortAckCounts.set(senderId, prevCount + 1);
-    await sendHumanTimedText(senderId, decision.reply || "Tsy misy olana 🙏", token, "Ack-Once");
+    await sendHumanTimedText(senderId, decision.reply || "🙏", token, "Ack-Once");
     return "replied";
   }
   shortAckCounts.delete(senderId);
