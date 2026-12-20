@@ -567,92 +567,59 @@ function buildFallbackDirectAnswer(text, firstName, eventCfg) {
 }
 
 async function decideWithGemini({ cfg, eventCfg, text, alreadyInformed, firstName, historyText }) {
-  const apiKey = String(cfg.geminiApiKey || "").trim();
-  const baseKeywords = Array.from(new Set([...(eventCfg.keywords || []), "VOLA", "MONEY", "MONEYFEST", "INFO", "HIDITRA", "VIP"])).map((k) => String(k).trim()).filter(Boolean);
   const lower = String(text || "").trim().toLowerCase();
   const cleanWords = lower.replace(/[^a-z0-9àâäéèêëîïôöùûüç_-]+/gi, " ").split(/\s+/).filter(Boolean);
-  if (isSimpleGreetingOnly(text)) return { action: "ANSWER_DIRECT", reply: "Salama ! Namasté 🙏" };
-  if (isShortAckOrClosing(text)) {
-    const askOption = shouldAskOptionOnAck(text, historyText);
-    return {
-      action: "SHORT_ACK_ONCE",
-      reply: askOption ? "Iza no Option mety aminao ? 🙏" : "🙏"
-    };
-  }
-  if (/(afaka miresaka|miresaka ve|misy fotoana ve)/i.test(lower)) {
-    return { action: "ANSWER_DIRECT", reply: "Eny, afaka miresaka tsara isika ! Inona no tianao ho fantarina mikasika ny " + ((eventCfg && eventCfg.name) || "MONEYFEST") + " ?" };
-  }
-  if (/(miandry vola|rahampitso|amin'ny herinandro|rehefa mahazo vola|manao inscription rahampitso|handoa rahampitso)/i.test(lower)) {
-    return { action: "ESCALATE_WITH_REPLY", category: "Inscriptions en attente", badge: "⏳ Inscription en attente", reply: (eventCfg.pendingRegistrationReply || "D'accord, Aza adino ny mandefa capture na référence rehefa mandefa frais d'inscription ianao. Mirary soa.").replace(/{prenom}/gi, firstName) };
-  }
+  const baseKeywords = Array.from(new Set([...(eventCfg.keywords || []), "VOLA", "MONEY", "MONEYFEST", "INFO", "HIDITRA", "VIP"])).map((k) => String(k).trim()).filter(Boolean);
+
+  // 1. Séquence complète de l'Event (premier message + vidéo + images + texte final)
   const kwInfo = analyzeKeywordIntent(text, baseKeywords);
-  const isStandaloneKeyword = kwInfo.matchedKeyword && cleanWords.length <= 2;
-  const wantsFullSequence = /(info\s*complet|complet|voafafa|avereno alefa|averinao alefa|alefa indray|aleo averina|tsy hitako|alefaso anie|alefaso)/i.test(lower);
+  const isStandaloneKeyword = kwInfo.matchedKeyword && cleanWords.length <= 3;
+  const wantsFullSequence = /(info\s*complet|complet|voafafa|avereno alefa|averinao alefa|alefa indray|aleo averina|tsy hitako|alefaso|antsipiriany\s*feno)/i.test(lower);
   if (isStandaloneKeyword || wantsFullSequence) {
     return { action: "SEND_SEQUENCE", forceResend: true };
   }
   if (kwInfo.matchedKeyword && !alreadyInformed) {
     return { action: "SEND_SEQUENCE", forceResend: false };
   }
-  const isSpecificQuestion = /(faran'ny\s*inscription|fin\s*d'inscription|cl[oô]ture|deadline|daty\s*farany|mobile money|numéro|numero|laharana|handefa vola|handefasana vola|envoyer l'argent|mvola|airtel|orange|frais|option\s*1|option\s*2|prix|ohatrinona|firy|tarif|acompte|vidiny|fitaovana|outils|matériel|materiel|préparer|preparer|casque|écouteurs|ecouteurs|cahier|stylo|daty|ora|horaire|replay)/i.test(lower);
-  const isCoveredQuestion = isSpecificQuestion || lower.includes(String.fromCharCode(63)) || /(inona|vaovao|intéressé|interesse|liana|event|money|info|momba azy|antsipiriany|programme|ianarana|manifeste|hiditra)/.test(lower);
-  if (!apiKey) {
-    if (isCoveredQuestion) {
-      return { action: "ANSWER_DIRECT", reply: buildFallbackDirectAnswer(text, firstName, eventCfg) };
-    }
-    return { action: "ESCALATE_SILENT", category: "À répondre", badge: "💬 Message manuel" };
-  }
-  const pdfSnippet = String(eventCfg.pdfKnowledgeBase || "").slice(0, 15000);
-  const prompt = [
-    "Tu es l'assistant Messenger officiel de " + ((eventCfg && eventCfg.name) || "Moonlight Transcendence") + ". Lis et comprends réellement le message du prospect et l'historique, puis réponds UNIQUEMENT à ce qu'il demande avec un malgache ou français naturel, fluide et sans aucune faute ou mot inventé.",
-    "INFOS CLÉS OFFICIELLES : Événement " + ((eventCfg && eventCfg.name) || "MONEYFEST") + " les 23 et 24 Décembre 2026 (soir, heure de Madagascar) avec Replay. FIN D'INSCRIPTION ET PAIEMENT FINAL : 21 Décembre 2026 (acompte de 30 000 Ar possible avant le 21 Décembre pour réserver sa place, puis régler le reste au plus tard le 21 Décembre 2026). Option 1 : 85 200 Ar. Option 2 : 149 000 Ar. Outils à préparer : cahier, stylo et casque ou écouteurs. Nom Mobile Money : Valisoa Tiavina Léonard.",
-    "RÈGLES STRICTES :",
-    "- Quand le prospect écrit une phrase contenant un mot-clé (comme Vola, Money, Moneyfest), réponds PRÉCISÉMENT à sa demande dans cette phrase au lieu de renvoyer systématiquement toutes les infos si ce n'est pas demandé.",
-    "- Évite de répéter mot pour mot la même phrase que dans l'historique récent : adapte ta réponse à la nouvelle formulation du prospect et au contexte.",
-    "- Si la question porte sur la fin d'inscription / acompte : explique clairement que le 21 Décembre 2026 est la fin des inscriptions et la date limite pour envoyer le reste du paiement, et qu'on peut envoyer un acompte de 30 000 Ar avant cette date pour réserver sa place puis régler le reste au plus tard le 21 Décembre.",
-    "- Si la question porte sur le numéro Mobile Money / comment envoyer l'argent : donne UNIQUEMENT les numéros présents dans le PDF et Valisoa Tiavina Léonard, ne récite PAS les tarifs Option 1 / Option 2.",
-    "- Si la question porte sur un tarif / Option 1 / Option 2 : réponds uniquement sur les prix et l'acompte (et si on demande spécifiquement l'Option 2 ou ses détails, détaille bien l'Option 2 à 149 000 Ar : 2 soirées Live MONEYFEST des 23 & 24 Décembre 2026 + Workbook + Replay + accès complet au Replay et outils de l'Atelier Déblocage Ara-bola du 8 Décembre, acompte 30 000 Ar possible avant le 21 Décembre et solde au plus tard le 21 Décembre 2026).",
-    "- RÈGLE GÉNÉRALE TERMES TECHNIQUES : garde TOUJOURS les termes techniques et expressions clés en français (ne traduis jamais en malgache forcé) : Live, Event, Replay, Workbook, Option 1, Option 2, paiement (jamais fandoavana), cadeaux surprises / cadeau surprise (jamais fanomezana gaga), Expérience Vibratoire (jamais traikefa vibratoire), Énergie de l'Argent, Lois de l'Abondance, Manifestation Quantique, Soin Vibratoire Multidimensionnel, Subconscient, Réservation, Capture d'écran, Référence.",
-    "- INTERDICTION ABSOLUE : n'utilise JAMAIS le mot \"Tompoko\", n'écris JAMAIS de prénom ni \"Ami\", ne recopie JAMAIS de texte brut du PDF (pas de --- Page 1 ---), et vérifie chaque mot malgache pour qu'il soit propre et compréhensible.",
-    "- ACTIONS AUTORISÉES (choisis UNIQUEMENT une de ces 3 valeurs pour la clé action) : ANSWER_DIRECT (pour toute question couverte par le PDF ou l'événement), SEND_SEQUENCE (si le prospect demande les infos générales/séquence ou info complet), ESCALATE_SILENT (UNIQUEMENT si hors-sujet, personnel, preuve de paiement, ou tarif spécial 66 000 Ar).",
-    "CONSIGNES : " + String(eventCfg.mainInstruction || "").slice(0, 2500),
-    "PDF / RÉFÉRENTIEL : " + (pdfSnippet || "Aucun"),
-    "SÉQUENCE DÉJÀ ENVOYÉE : " + (alreadyInformed ? "OUI" : "NON"),
-    "HISTORIQUE :\n" + historyText,
-    "MESSAGE : " + JSON.stringify(text),
-    "Réponds UNIQUEMENT en JSON sur une ligne avec les clés action, forceResend, category, badge, reply.",
-    "- Si la question demande pourquoi on a besoin d'écouteurs (ex: maninona no mila écouteurs / pourquoi écouteurs) : explique simplement en malgache naturel que c'est pour la pratique de manifestation en direct (sans copier mot pour mot l'exemple et sans phrase d'invitation), et termine par \"Aza matahotra\".",
-  ].join("\n");
-  const model = String(cfg.geminiModel || "gemini-3.5-flash-lite").trim();
-  try {
-    const endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent?key=" + encodeURIComponent(apiKey);
-    const res = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.2, responseMimeType: "application/json" } }) });
-    const data = await res.json();
-    if (!data.error) {
-      const raw = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text;
-      const parsed = parseGeminiDecision(raw);
-      if (parsed && parsed.action) {
-        if (parsed.action !== "ESCALATE_SILENT" && parsed.reply && /---\s*page\s*\d+|base de connaissances ia/i.test(parsed.reply)) {
-          return { action: "ANSWER_DIRECT", reply: buildFallbackDirectAnswer(text, firstName, eventCfg) };
-        }
-        if (parsed.action === "ANSWER_DIRECT" && !parsed.reply) {
-          return { action: "ANSWER_DIRECT", reply: buildFallbackDirectAnswer(text, firstName, eventCfg) };
-        }
-        if (["SEND_SEQUENCE", "ANSWER_DIRECT", "ESCALATE_SILENT"].includes(parsed.action)) {
-          return parsed;
-        }
-      }
-    }
-  } catch (_) {}
-  if (isStandaloneKeyword || wantsFullSequence) {
-    return { action: "SEND_SEQUENCE", forceResend: true };
-  }
-  if (isCoveredQuestion) {
-    return { action: "ANSWER_DIRECT", reply: buildFallbackDirectAnswer(text, firstName, eventCfg) };
-  }
-  return { action: "ESCALATE_SILENT", category: "À répondre", badge: "💬 À vérifier" };
-}
 
+  // 2. Détails stricts Option 1
+  if (/option\s*1/i.test(lower)) {
+    return {
+      action: "ANSWER_DIRECT",
+      reply: "Option 1 (MONEYFEST Live — 85 200 Ar) : accès complet aux 2 soirées Live MONEYFEST (23 & 24 Décembre 2026), Workbook gratuit, cadeaux surprises et Replay complet téléchargeable. Acompte de 30 000 Ar possible avant le 21 Décembre pour réserver sa place (solde au plus tard le 21 Décembre 2026)."
+    };
+  }
+
+  // 3. Détails stricts Option 2
+  if (/option\s*2|pack\s*complet/i.test(lower)) {
+    return {
+      action: "ANSWER_DIRECT",
+      reply: "Option 2 (Pack Complet — 149 000 Ar) : tout le contenu de l'Option 1 (2 soirées Live MONEYFEST + Workbook + Replay) + accès complet au Replay et aux outils de l'Atelier Déblocage Ara-bola (8 Décembre). Acompte de 30 000 Ar possible avant le 21 Décembre pour réserver sa place (solde au plus tard le 21 Décembre 2026)."
+    };
+  }
+
+  // 4. Numéros Mobile Money / Comment payer / Étapes de paiement / Réservation (conversion directe)
+  const isPaymentConversionQuestion = /(mobile money|numéro|numero|laharana|handefa vola|handefasana vola|envoyer l'argent|mvola|airtel|orange|comment\s*(on\s*)?pay|étapes?\s*(de\s*|pour\s*)?paiement|fomba\s*fandoavana|payer|acompte|réserver|reserver|30\s*000|85\s*200|149\s*000|tarif|prix|ohatrinona|firy)/i.test(lower);
+  if (isPaymentConversionQuestion) {
+    const pdfText = String((eventCfg && eventCfg.pdfKnowledgeBase) || "");
+    const numMatch = pdfText.match(/(?:034|032|033|038)[\s.-]?\d{2}[\s.-]?\d{3}[\s.-]?\d{2}/g);
+    const numsLine = numMatch && numMatch.length
+      ? Array.from(new Set(numMatch)).join(" / ")
+      : "MVola : 038 32 172 61 / Airtel Money : 033 17 806 20 / Orange Money : 032 98 465 26";
+    return {
+      action: "ANSWER_DIRECT",
+      reply: "Paiement MONEYFEST : Option 1 (85 200 Ar) • Option 2 (149 000 Ar) • Acompte réservation : 30 000 Ar (avant le 21 Décembre 2026, solde au plus tard le 21 Décembre 2026). Numéros : " + numsLine + ". Anarana misoratra aminy : Valisoa Tiavina Léonard. Référence : MONEYFEST. Étapes : 1) Envoyer le montant ou l'acompte, 2) Envoyer ici la capture d'écran ou la référence."
+    };
+  }
+
+  // 5. Tout le reste (salutations, remerciements, questions perso, logistique, etc.) -> escalade silencieuse vers l'humain
+  return {
+    action: "ESCALATE_SILENT",
+    category: "À répondre",
+    badge: "💬 Réponse manuelle",
+    reply: ""
+  };
+}
 async function evaluateAndRespond({ pageId, senderId, token, combinedText, hasAttachments }) {
   const cfg = await getLiveConfig();
   if (cfg.botEnabled === false) return "disabled";
