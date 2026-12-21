@@ -380,10 +380,10 @@ function shouldAskOptionOnAck(text, historyText) {
 function detectPayment(text, attachments) {
   const clean = String(text || "").trim();
   const hasImage = Array.isArray(attachments) && attachments.some((a) => a && a.type === "image");
-  const refMatch = clean.match(/\b(ref[\s:-]*[a-z0-9-]{4,}|[a-z0-9]{2,4}-\d{5,}|\d{8,14})\b/i);
-  const isQuestion = /(numero|numéro|laharana|avereno|alefa|mbola tsy|ohatrinona|firy|ahoana|asiana frais|frais ve|\?)/i.test(clean);
-  const hasPayWords = /(vita ny transfert|vita ny paiement|voaloha|efa nandefa|capture|re[çc]u|r[eé]f[eé]rence|r[eé]f\b|transaction)/i.test(clean);
-  if (hasImage || (!isQuestion && (hasPayWords || Boolean(refMatch)))) {
+  const refMatch = clean.match(/\b(ref[\s:-]*[a-z0-9-]{4,}|[a-z0-9]{2,4}-\d{5,}|[a-z0-9]{6,}\.?\d{4,}|\d{8,16})\b/i);
+  const isQuestion = /(numero|numéro|laharana|avereno|mbola tsy|ohatrinona|firy|ahoana|asiana frais|frais ve|comment\s*(on\s*)?pay|étapes?\s*(de\s*|pour\s*)?paiement|\?)/i.test(clean);
+  const hasPayWords = /(vita\s*(ny\s*)?(transfert|paiement|fandoavana|mvola|orange|airtel)|voaloha|efa\s*(nandefa|nalefa|voaloha|vita|nandoa)|nandefa\s*(ny\s*)?(vola|paiement|argent|acompte|frais|reservation|réservation)|nalefa\s*(ny\s*)?(vola|paiement|argent|acompte)|j'?ai\s*(envoy[eé]|pay[eé]|fait\s*le\s*(transfert|paiement))|capture|re[çc]u|r[eé]f[eé]rence|r[eé]f\b|transaction|proof|preuve)/i.test(clean);
+  if (hasImage || Boolean(refMatch) || (hasPayWords && !isQuestion)) {
     return { isPayment: true, category: hasImage || refMatch ? "Captures & Paiements" : "Confirmations", badge: hasImage ? "💳 Capture paiement" : "🧾 Référence paiement", reference: refMatch ? refMatch[0].toUpperCase() : "À vérifier", preview: clean || "Capture d'écran envoyée sur Messenger" };
   }
   return { isPayment: false };
@@ -570,6 +570,16 @@ async function decideWithGemini({ cfg, eventCfg, text, alreadyInformed, firstNam
   const lower = String(text || "").trim().toLowerCase();
   const cleanWords = lower.replace(/[^a-z0-9àâäéèêëîïôöùûüç_-]+/gi, " ").split(/\s+/).filter(Boolean);
   const baseKeywords = Array.from(new Set([...(eventCfg.keywords || []), "VOLA", "MONEY", "MONEYFEST", "INFO", "HIDITRA", "VIP"])).map((k) => String(k).trim()).filter(Boolean);
+
+  // 0. Sécurité absolue : toute preuve de paiement / référence / confirmation d'envoi -> JAMAIS de réponse auto
+  if (detectPayment(text, []).isPayment) {
+    return {
+      action: "ESCALATE_SILENT",
+      category: "Captures & Paiements",
+      badge: "💳 Preuve / Référence paiement",
+      reply: ""
+    };
+  }
 
   // 1. Séquence complète de l'Event (premier message + vidéo + images + texte final)
   const kwInfo = analyzeKeywordIntent(text, baseKeywords);
