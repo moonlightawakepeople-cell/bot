@@ -379,16 +379,22 @@ function shouldAskOptionOnAck(text, historyText) {
 
 function detectPayment(text, attachments) {
   const clean = String(text || "").trim();
+  const lower = clean.toLowerCase();
   const hasImage = Array.isArray(attachments) && attachments.some((a) => a && a.type === "image");
   const refMatch = clean.match(/\b(ref[\s:-]*[a-z0-9-]{4,}|[a-z0-9]{2,4}-\d{5,}|[a-z0-9]{6,}\.?\d{4,}|\d{8,16})\b/i);
-  const isQuestion = /(numero|numéro|laharana|avereno|mbola tsy|ohatrinona|firy|ahoana|asiana frais|frais ve|comment\s*(on\s*)?pay|étapes?\s*(de\s*|pour\s*)?paiement|\?)/i.test(clean);
-  const hasPayWords = /(vita\s*(ny\s*)?(transfert|paiement|fandoavana|mvola|orange|airtel)|voaloha|efa\s*(nandefa|nalefa|voaloha|vita|nandoa)|nandefa\s*(ny\s*)?(vola|paiement|argent|acompte|frais|reservation|réservation)|nalefa\s*(ny\s*)?(vola|paiement|argent|acompte)|j'?ai\s*(envoy[eé]|pay[eé]|fait\s*le\s*(transfert|paiement))|capture|re[çc]u|r[eé]f[eé]rence|r[eé]f\b|transaction|proof|preuve)/i.test(clean);
+  const isQuestion = /(numero|numéro|laharana|avereno|mbola tsy|ohatrinona|firy|ahoana|asiana frais|frais ve|comment\s*(on\s*)?pay|étapes?\s*(de\s*|pour\s*)?paiement|\?)/i.test(lower);
+  const hasPayWords = /(vita\s*(ny\s*)?(transfert|paiement|fandoavana|mvola|orange|airtel|r[eé]servation)|voaloha|efa\s*(nandefa|nalefa|voaloha|vita|nandoa|nanao)|nandefa\s*(ny\s*)?(vola|paiement|argent|acompte|frais|reservation|réservation)|nalefa\s*(ny\s*)?(vola|paiement|argent|acompte)|j'?ai\s*(envoy[eé]|pay[eé]|fait\s*le\s*(transfert|paiement))|capture|re[çc]u|r[eé]f[eé]rence|r[eé]f\b|transaction|proof|preuve|r[eé]s?ervation|petrabola)/i.test(lower);
   if (hasImage || Boolean(refMatch) || (hasPayWords && !isQuestion)) {
-    return { isPayment: true, category: hasImage || refMatch ? "Captures & Paiements" : "Confirmations", badge: hasImage ? "💳 Capture paiement" : "🧾 Référence paiement", reference: refMatch ? refMatch[0].toUpperCase() : "À vérifier", preview: clean || "Capture d'écran envoyée sur Messenger" };
+    return {
+      isPayment: true,
+      category: hasImage || refMatch ? "Captures & Paiements" : "Confirmations",
+      badge: hasImage ? "💳 Capture paiement" : "🧾 Référence paiement",
+      reference: refMatch ? refMatch[0].toUpperCase() : "À vérifier",
+      preview: clean || "Capture d'écran envoyée sur Messenger"
+    };
   }
   return { isPayment: false };
 }
-
 async function getSubscriberProfile(psid, pageToken) {
   try {
     const res = await fetch(GRAPH_API + "/" + encodeURIComponent(psid) + "?fields=first_name,name&access_token=" + encodeURIComponent(pageToken));
@@ -567,50 +573,24 @@ function buildFallbackDirectAnswer(text, firstName, eventCfg) {
 }
 
 async function decideWithGemini({ cfg, eventCfg, text, alreadyInformed, firstName, historyText }) {
-  const lower = String(text || "").trim().toLowerCase();
+  const raw = String(text || "").trim();
+  const lower = raw.toLowerCase();
   const cleanWords = lower.replace(/[^a-z0-9àâäéèêëîïôöùûüç_-]+/gi, " ").split(/\s+/).filter(Boolean);
   const baseKeywords = Array.from(new Set([...(eventCfg.keywords || []), "VOLA", "MONEY", "MONEYFEST", "INFO", "HIDITRA", "VIP"])).map((k) => String(k).trim()).filter(Boolean);
 
-  // 0. Sécurité absolue : toute preuve de paiement / référence / confirmation d'envoi -> JAMAIS de réponse auto
-  if (detectPayment(text, []).isPayment) {
+  // 0. Toute preuve de paiement, capture d'écran, référence ou confirmation de transfert/réservation -> silence total + "À répondre"
+  if (detectPayment(raw, []).isPayment) {
     return {
       action: "ESCALATE_SILENT",
       category: "Captures & Paiements",
-      badge: "💳 Preuve / Référence paiement",
+      badge: "💳 Capture / Référence paiement",
       reply: ""
     };
   }
 
-  // 1. Séquence complète de l'Event (premier message + vidéo + images + texte final)
-  const kwInfo = analyzeKeywordIntent(text, baseKeywords);
-  const isStandaloneKeyword = kwInfo.matchedKeyword && cleanWords.length <= 3;
-  const wantsFullSequence = /(info\s*complet|complet|voafafa|avereno alefa|averinao alefa|alefa indray|aleo averina|tsy hitako|alefaso|antsipiriany\s*feno)/i.test(lower);
-  if (isStandaloneKeyword || wantsFullSequence) {
-    return { action: "SEND_SEQUENCE", forceResend: true };
-  }
-  if (kwInfo.matchedKeyword && !alreadyInformed) {
-    return { action: "SEND_SEQUENCE", forceResend: false };
-  }
-
-  // 2. Détails stricts Option 1
-  if (/option\s*1/i.test(lower)) {
-    return {
-      action: "ANSWER_DIRECT",
-      reply: "Option 1 (MONEYFEST Live — 85 200 Ar) : accès complet aux 2 soirées Live MONEYFEST (23 & 24 Décembre 2026), Workbook gratuit, cadeaux surprises et Replay complet téléchargeable. Acompte de 30 000 Ar possible avant le 21 Décembre pour réserver sa place (solde au plus tard le 21 Décembre 2026)."
-    };
-  }
-
-  // 3. Détails stricts Option 2
-  if (/option\s*2|pack\s*complet/i.test(lower)) {
-    return {
-      action: "ANSWER_DIRECT",
-      reply: "Option 2 (Pack Complet — 149 000 Ar) : tout le contenu de l'Option 1 (2 soirées Live MONEYFEST + Workbook + Replay) + accès complet au Replay et aux outils de l'Atelier Déblocage Ara-bola (8 Décembre). Acompte de 30 000 Ar possible avant le 21 Décembre pour réserver sa place (solde au plus tard le 21 Décembre 2026)."
-    };
-  }
-
-  // 4. Numéros Mobile Money / Comment payer / Étapes de paiement / Réservation (conversion directe)
-  const isPaymentConversionQuestion = /(mobile money|numéro|numero|laharana|handefa vola|handefasana vola|envoyer l'argent|mvola|airtel|orange|comment\s*(on\s*)?pay|étapes?\s*(de\s*|pour\s*)?paiement|fomba\s*fandoavana|payer|acompte|réserver|reserver|30\s*000|85\s*200|149\s*000|tarif|prix|ohatrinona|firy)/i.test(lower);
-  if (isPaymentConversionQuestion) {
+  // 1. Numéro Mobile Money / comment payer / étapes de paiement uniquement
+  const isPaymentNumberQuestion = /(mobile money|numéro|numero|laharana|handefa vola|handefasana vola|envoyer l'argent|mvola|airtel|orange|comment\s*(on\s*)?pay|étapes?\s*(de\s*|pour\s*)?paiement|fomba\s*fandoavana)/i.test(lower);
+  if (isPaymentNumberQuestion) {
     const pdfText = String((eventCfg && eventCfg.pdfKnowledgeBase) || "");
     const numMatch = pdfText.match(/(?:034|032|033|038)[\s.-]?\d{2}[\s.-]?\d{3}[\s.-]?\d{2}/g);
     const numsLine = numMatch && numMatch.length
@@ -618,15 +598,26 @@ async function decideWithGemini({ cfg, eventCfg, text, alreadyInformed, firstNam
       : "MVola : 038 32 172 61 / Airtel Money : 033 17 806 20 / Orange Money : 032 98 465 26";
     return {
       action: "ANSWER_DIRECT",
-      reply: "Paiement MONEYFEST : Option 1 (85 200 Ar) • Option 2 (149 000 Ar) • Acompte réservation : 30 000 Ar (avant le 21 Décembre 2026, solde au plus tard le 21 Décembre 2026). Numéros : " + numsLine + ". Anarana misoratra aminy : Valisoa Tiavina Léonard. Référence : MONEYFEST. Étapes : 1) Envoyer le montant ou l'acompte, 2) Envoyer ici la capture d'écran ou la référence."
+      reply: "Numéros Mobile Money : " + numsLine + ". Anarana misoratra aminy : Valisoa Tiavina Léonard. Référence : MONEYFEST."
     };
   }
 
-  // 5. Tout le reste (salutations, remerciements, questions perso, logistique, etc.) -> escalade silencieuse vers l'humain
+  // 2. Séquence complète UNIQUEMENT si mot-clé seul (<= 2 mots) ou demande explicite d'infos/renvoi, et jamais si déjà informé sauf demande explicite de renvoi
+  const kwInfo = analyzeKeywordIntent(raw, baseKeywords);
+  const isStandaloneKeyword = kwInfo.matchedKeyword && cleanWords.length <= 2;
+  const wantsExplicitInfo = /(info\s*complet|voafafa|avereno alefa|averinao alefa|alefa indray|aleo averina|tsy hitako|antsipiriany\s*feno|mba\s*ampahafantaro)/i.test(lower);
+  if (wantsExplicitInfo) {
+    return { action: "SEND_SEQUENCE", forceResend: true };
+  }
+  if (isStandaloneKeyword && !alreadyInformed) {
+    return { action: "SEND_SEQUENCE", forceResend: false };
+  }
+
+  // 3. Tout le reste (phrases contenant un mot-clé sans demande d'infos, choix d'option, questions perso, remerciements) -> escalade silencieuse
   return {
     action: "ESCALATE_SILENT",
     category: "À répondre",
-    badge: "💬 Réponse manuelle",
+    badge: "💬 Intervention humaine",
     reply: ""
   };
 }
@@ -639,9 +630,17 @@ async function evaluateAndRespond({ pageId, senderId, token, combinedText, hasAt
   const alreadyInformed = await getFirestoreProspectState(cycleKey);
   pushLocalHistory(senderId, "user", combinedText || "[Pièce jointe]");
   const pay = detectPayment(combinedText, hasAttachments ? [{ type: "image" }] : []);
-  if (pay.isPayment) {
+  if (hasAttachments || pay.isPayment) {
     pausedSubscribers.add(senderId);
-    await pushUrgentToFirestore({ psid: senderId, subscriberName: profile.fullName, category: pay.category, badge: pay.badge, messagePreview: pay.preview, reference: pay.reference, time: getMadagascarTimeStr() });
+    await pushUrgentToFirestore({
+      psid: senderId,
+      subscriberName: profile.fullName,
+      category: pay.category || "Captures & Paiements",
+      badge: pay.badge || "💳 Capture paiement",
+      messagePreview: pay.preview || combinedText || "[Capture d'écran envoyée sur Messenger]",
+      reference: pay.reference || "À vérifier",
+      time: getMadagascarTimeStr()
+    });
     return "escalated";
   }
   const kwInfo = analyzeKeywordIntent(combinedText, eventCfg.keywords || []);
@@ -775,14 +774,15 @@ app.post("/webhook/meta", async (req, res) => {
       const recipientId = event.recipient && event.recipient.id;
       if (event.message && event.message.is_echo) {
         if (recipientId && recipientId !== pageId && !event.message.app_id) {
-          pausedSubscribers.delete(recipientId);
-          shortAckCounts.delete(recipientId);
-          const cycleKey = (eventCfg.eventCycleId || eventCfg.id || "ev") + ":" + recipientId;
-          const already = await getFirestoreProspectState(cycleKey);
-          if (!already && !echoAttemptedUsers.has(cycleKey) && !sendingLocks.has(cycleKey)) {
-            echoAttemptedUsers.add(cycleKey);
-            const prof = await getSubscriberProfile(recipientId, token);
-            enqueueForUser(recipientId, () => sendCompleteSequence({ psid: recipientId, firstName: prof.firstName, fullName: prof.fullName, eventCfg, pageToken: token, includeFirstMessage: true, cycleKey }));
+          if (!pausedSubscribers.has(recipientId)) {
+            shortAckCounts.delete(recipientId);
+            const cycleKey = (eventCfg.eventCycleId || eventCfg.id || "ev") + ":" + recipientId;
+            const already = await getFirestoreProspectState(cycleKey);
+            if (!already && !echoAttemptedUsers.has(cycleKey) && !sendingLocks.has(cycleKey)) {
+              echoAttemptedUsers.add(cycleKey);
+              const prof = await getSubscriberProfile(recipientId, token);
+              enqueueForUser(recipientId, () => sendCompleteSequence({ psid: recipientId, firstName: prof.firstName, fullName: prof.fullName, eventCfg, pageToken: token, includeFirstMessage: true, cycleKey }));
+            }
           }
         }
         continue;
