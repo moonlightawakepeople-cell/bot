@@ -381,15 +381,17 @@ function detectPayment(text, attachments) {
   const clean = String(text || "").trim();
   const lower = clean.toLowerCase();
   const hasImage = Array.isArray(attachments) && attachments.some((a) => a && a.type === "image");
+  const hasEmail = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i.test(clean);
+  const hasPhoneNumber = /(?:\+?261|0(?:34|32|33|38))[\s.-]?\d{2}[\s.-]?\d{3}[\s.-]?\d{2}/.test(clean);
   const refMatch = clean.match(/\b(ref[\s:-]*[a-z0-9-]{4,}|[a-z0-9]{2,4}-\d{5,}|[a-z0-9]{6,}\.?\d{4,}|\d{8,16})\b/i);
   const isQuestion = /(numero|numéro|laharana|avereno|mbola tsy|ohatrinona|firy|ahoana|asiana frais|frais ve|comment\s*(on\s*)?pay|étapes?\s*(de\s*|pour\s*)?paiement|\?)/i.test(lower);
   const hasPayWords = /(vita\s*(ny\s*)?(transfert|paiement|fandoavana|mvola|orange|airtel|r[eé]servation)|voaloha|efa\s*(nandefa|nalefa|voaloha|vita|nandoa|nanao)|nandefa\s*(ny\s*)?(vola|paiement|argent|acompte|frais|reservation|réservation)|nalefa\s*(ny\s*)?(vola|paiement|argent|acompte)|j'?ai\s*(envoy[eé]|pay[eé]|fait\s*le\s*(transfert|paiement))|capture|re[çc]u|r[eé]f[eé]rence|r[eé]f\b|transaction|proof|preuve|r[eé]s?ervation|petrabola)/i.test(lower);
-  if (hasImage || Boolean(refMatch) || (hasPayWords && !isQuestion)) {
+  if (hasImage || hasEmail || hasPhoneNumber || Boolean(refMatch) || (hasPayWords && !isQuestion)) {
     return {
       isPayment: true,
-      category: hasImage || refMatch ? "Captures & Paiements" : "Confirmations",
-      badge: hasImage ? "💳 Capture paiement" : "🧾 Référence paiement",
-      reference: refMatch ? refMatch[0].toUpperCase() : "À vérifier",
+      category: hasImage || refMatch ? "Captures & Paiements" : (hasEmail || hasPhoneNumber ? "Coordonnées & Vérifications" : "Confirmations"),
+      badge: hasImage ? "💳 Capture paiement" : (hasEmail || hasPhoneNumber ? "📩 Contact / Numéro" : "🧾 Référence paiement"),
+      reference: refMatch ? refMatch[0].toUpperCase() : (hasEmail ? "Email" : (hasPhoneNumber ? "Numéro" : "À vérifier")),
       preview: clean || "Capture d'écran envoyée sur Messenger"
     };
   }
@@ -576,9 +578,9 @@ async function decideWithGemini({ cfg, eventCfg, text, alreadyInformed, firstNam
   const raw = String(text || "").trim();
   const lower = raw.toLowerCase();
   const cleanWords = lower.replace(/[^a-z0-9àâäéèêëîïôöùûüç_-]+/gi, " ").split(/\s+/).filter(Boolean);
-  const baseKeywords = Array.from(new Set([...(eventCfg.keywords || []), "VOLA", "MONEY", "MONEYFEST", "INFO", "HIDITRA", "VIP"])).map((k) => String(k).trim()).filter(Boolean);
+  const baseKeywords = Array.from(new Set([...(eventCfg.keywords || []), "VOLA", "MONEY", "MONE", "MONEYFEST", "MONEYFEFST", "MONEFEST", "INFO", "HIDITRA", "VIP"])).map((k) => String(k).trim()).filter(Boolean);
 
-  // 0. Toute preuve de paiement, capture d'écran, référence ou confirmation de transfert/réservation -> silence total + "À répondre"
+  // 0. Captures, références, emails, numéros ou confirmations de paiement -> silence total + "À répondre"
   if (detectPayment(raw, []).isPayment) {
     return {
       action: "ESCALATE_SILENT",
@@ -602,18 +604,15 @@ async function decideWithGemini({ cfg, eventCfg, text, alreadyInformed, firstNam
     };
   }
 
-  // 2. Séquence complète UNIQUEMENT si mot-clé seul (<= 2 mots) ou demande explicite d'infos/renvoi, et jamais si déjà informé sauf demande explicite de renvoi
+  // 2. Mots-clés (seuls ou courts) et demandes d'infos -> toujours envoyer la séquence complète (sans obliger à créer un nouvel Event)
   const kwInfo = analyzeKeywordIntent(raw, baseKeywords);
-  const isStandaloneKeyword = kwInfo.matchedKeyword && cleanWords.length <= 2;
-  const wantsExplicitInfo = /(info\s*complet|voafafa|avereno alefa|averinao alefa|alefa indray|aleo averina|tsy hitako|antsipiriany\s*feno|mba\s*ampahafantaro)/i.test(lower);
-  if (wantsExplicitInfo) {
+  const isKeywordTrigger = kwInfo.matchedKeyword && cleanWords.length <= 4;
+  const wantsInfo = /(info\s*complet|mba\s*omeo\s*info|liana\s*@?moneyfest|voafafa|avereno alefa|averinao alefa|alefa indray|aleo averina|tsy hitako|antsipiriany\s*feno|mba\s*ampahafantaro)/i.test(lower);
+  if (isKeywordTrigger || wantsInfo) {
     return { action: "SEND_SEQUENCE", forceResend: true };
   }
-  if (isStandaloneKeyword && !alreadyInformed) {
-    return { action: "SEND_SEQUENCE", forceResend: false };
-  }
 
-  // 3. Tout le reste (phrases contenant un mot-clé sans demande d'infos, choix d'option, questions perso, remerciements) -> escalade silencieuse
+  // 3. Tout le reste -> escalade silencieuse vers l'humain
   return {
     action: "ESCALATE_SILENT",
     category: "À répondre",
