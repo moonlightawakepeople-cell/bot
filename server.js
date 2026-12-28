@@ -222,6 +222,32 @@ function resolveActiveEvent(cfg) {
   return cfg.eventConfig || {};
 }
 
+function resolveActiveEvents(cfg) {
+  const progs = cfg.programs || {};
+  const list = Object.values(progs).filter((p) => p && typeof p === "object");
+  if (list.length === 0) {
+    const fallback = cfg.eventConfig || {};
+    return fallback && fallback.name ? [fallback] : [];
+  }
+  // If no program explicitly defines `enabled`, fall back to the activeProgramId
+  const anyExplicit = list.some((p) => typeof p.enabled === "boolean");
+  if (!anyExplicit) {
+    const act = resolveActiveEvent(cfg);
+    return act && act.id ? [act] : [list[0]];
+  }
+  return list.filter((p) => p.enabled !== false);
+}
+
+function matchEventByKeywords(text, activeEvents) {
+  for (const ev of activeEvents) {
+    const kws = (ev.keywords || []).map((k) => String(k).trim()).filter(Boolean);
+    if (kws.length && analyzeKeywordIntent(text, kws).matchedKeyword) {
+      return ev;
+    }
+  }
+  return null;
+}
+
 async function getLiveConfig() {
   const now = Date.now();
   if (now - lastConfigFetchMs < 120000) return cachedConfig;
@@ -578,7 +604,7 @@ async function decideWithGemini({ cfg, eventCfg, text, alreadyInformed, firstNam
   const raw = String(text || "").trim();
   const lower = raw.toLowerCase();
   const cleanWords = lower.replace(/[^a-z0-9àâäéèêëîïôöùûüç_-]+/gi, " ").split(/\s+/).filter(Boolean);
-  const baseKeywords = Array.from(new Set([...(eventCfg.keywords || []), "VOLA", "MONEY", "MONE", "MONEYFEST", "MONEYFEFST", "MONEFEST", "INFO", "HIDITRA", "VIP"])).map((k) => String(k).trim()).filter(Boolean);
+  const baseKeywords = Array.from(new Set((eventCfg.keywords || []).map((k) => String(k).trim()).filter(Boolean)));
 
   // 0. Captures, références, emails, numéros ou confirmations de paiement -> silence total + "À répondre"
   if (detectPayment(raw, []).isPayment) {
@@ -590,8 +616,14 @@ async function decideWithGemini({ cfg, eventCfg, text, alreadyInformed, firstNam
     };
   }
 
-  // 1. Numéro Mobile Money / comment payer / étapes de paiement uniquement
-  const isPaymentNumberQuestion = /(mobile money|numéro|numero|laharana|handefa vola|handefasana vola|envoyer l'argent|mvola|airtel|orange|comment\s*(on\s*)?pay|étapes?\s*(de\s*|pour\s*)?paiement|fomba\s*fandoavana)/i.test(lower);
+  // 1. Numéro Mobile Money / comment payer / étapes de paiement uniquement (avec intention réelle de demande de numéro/paiement)
+  const isPaymentNumberQuestion = /(
+    (mila|mangataka|omeo|alefaso|avereno|donne|donnez|envoie|envoyer|quel|quelle|quels|quelles|aiza|iza|inona|ahoana|où|ou)\s+.{0,45}(numéro|numero|laharana|mobile\s*money|mvola|airtel|orange)
+    |
+    (numéro|numero|laharana|mobile\s*money)\s*.{0,35}(paiement|handefa\s*vola|handefasana\s*vola|mvola|airtel|orange|payer|transfert|\?)
+    |
+    (handefa\s*vola|handefasana\s*vola|envoyer\s*l'argent|comment\s*(on\s*)?pay|étapes?\s*(de\s*|pour\s*)?paiement|fomba\s*fandoavana)
+  )/ix.test(lower) && !/(efa\s*(nandefa|nalefa|vita|nandoa|nanao)|réservation|reservation|capture|référence|reference)/i.test(lower);
   if (isPaymentNumberQuestion) {
     const pdfText = String((eventCfg && eventCfg.pdfKnowledgeBase) || "");
     const numMatch = pdfText.match(/(?:034|032|033|038)[\s.-]?\d{2}[\s.-]?\d{3}[\s.-]?\d{2}/g);
@@ -623,7 +655,10 @@ async function decideWithGemini({ cfg, eventCfg, text, alreadyInformed, firstNam
 async function evaluateAndRespond({ pageId, senderId, token, combinedText, hasAttachments }) {
   const cfg = await getLiveConfig();
   if (cfg.botEnabled === false) return "disabled";
-  const eventCfg = resolveActiveEvent(cfg);
+  const activeEvents = resolveActiveEvents(cfg);
+  if (!activeEvents.length) return "no_active_event";
+  const matchedEv = matchEventByKeywords(combinedText, activeEvents);
+  const eventCfg = matchedEv || resolveActiveEvent(cfg);
   const profile = await getSubscriberProfile(senderId, token);
   const cycleKey = (eventCfg.eventCycleId || eventCfg.id || "ev") + ":" + senderId;
   const alreadyInformed = await getFirestoreProspectState(cycleKey);
@@ -744,8 +779,8 @@ app.post("/webhook/meta", async (req, res) => {
   res.status(200).send("EVENT_RECEIVED");
   const cfg = await getLiveConfig();
   if (cfg.botEnabled === false) return;
-  const eventCfg = resolveActiveEvent(cfg);
-  const keywords = (eventCfg.keywords || []).map((k) => String(k).trim()).filter(Boolean);
+  const activeEvents = resolveActiveEvents(cfg);
+  const eventCfg = activeEvents[0] || resolveActiveEvent(cfg);
   for (const entry of req.body.entry || []) {
     const pageId = entry.id;
     const pageObj = (cfg.pages || []).find((p) => p.pageId === pageId);
@@ -756,16 +791,17 @@ app.post("/webhook/meta", async (req, res) => {
         const val = change.value;
         const senderId = val.from && val.from.id;
         if (!senderId || senderId === pageId) continue;
-        if (keywords.length && !analyzeKeywordIntent(String(val.message || ""), keywords).matchedKeyword) continue;
+        const commentEv = matchEventByKeywords(String(val.message || ""), activeEvents);
+        if (!commentEv) continue;
         const firstName = ((val.from && val.from.name) || "Ami(e)").split(" ")[0];
-        const pubReply = String(eventCfg.publicCommentReply || "").replace(/\{prenom\}/gi, firstName);
-        if (eventCfg.enablePublicCommentReply !== false && pubReply) {
+        const pubReply = String(commentEv.publicCommentReply || "").replace(/\{prenom\}/gi, firstName);
+        if (commentEv.enablePublicCommentReply !== false && pubReply) {
           await fetch(GRAPH_API + "/" + encodeURIComponent(val.comment_id) + "/comments?access_token=" + encodeURIComponent(token), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: pubReply }) }).catch(() => {});
         }
-        const intro = String(eventCfg.firstPrivateMessage || "").replace(/\{prenom\}/gi, firstName);
-        const qrLabel = String(eventCfg.quickReplyLabel || "Recevoir la suite ✨").slice(0, 20);
-        const replyData = await sendGraphMessage({ comment_id: val.comment_id }, { text: intro, quick_replies: [{ content_type: "text", title: qrLabel, payload: "MOONLIGHT_CONTINUE_SEQ" }] }, token, "Comment-PrivateReply");
-        if (replyData && replyData.recipient_id) pendingCommentReplies.set(replyData.recipient_id, true);
+        const intro = String(commentEv.firstPrivateMessage || "").replace(/\{prenom\}/gi, firstName);
+        const qrLabel = String(commentEv.quickReplyLabel || "Recevoir la suite ✨").slice(0, 20);
+        const replyData = await sendGraphMessage({ comment_id: val.comment_id }, { text: intro, quick_replies: [{ content_type: "text", title: qrLabel, payload: "MOONLIGHT_CONTINUE_SEQ:" + (commentEv.id || "") }] }, token, "Comment-PrivateReply");
+        if (replyData && replyData.recipient_id) pendingCommentReplies.set(replyData.recipient_id, commentEv.id || true);
       }
     }
     for (const event of entry.messaging || []) {
@@ -789,11 +825,16 @@ app.post("/webhook/meta", async (req, res) => {
       if (!senderId || senderId === pageId || (!event.message && !event.postback)) continue;
       const text = (event.message && event.message.text) || (event.postback && event.postback.title) || "";
       const attachments = (event.message && event.message.attachments) || [];
-      if (pendingCommentReplies.has(senderId) || (event.message && event.message.quick_reply && event.message.quick_reply.payload === "MOONLIGHT_CONTINUE_SEQ")) {
+      const qrPayload = (event.message && event.message.quick_reply && event.message.quick_reply.payload) || "";
+      if (pendingCommentReplies.has(senderId) || qrPayload.startsWith("MOONLIGHT_CONTINUE_SEQ")) {
+        const storedEvId = pendingCommentReplies.get(senderId);
         pendingCommentReplies.delete(senderId);
+        const payloadEvId = qrPayload.includes(":") ? qrPayload.split(":")[1] : "";
+        const targetEvId = payloadEvId || (typeof storedEvId === "string" ? storedEvId : "");
+        const targetEv = (targetEvId && cfg.programs && cfg.programs[targetEvId]) ? cfg.programs[targetEvId] : eventCfg;
         const profile = await getSubscriberProfile(senderId, token);
-        const cycleKey = (eventCfg.eventCycleId || eventCfg.id || "ev") + ":" + senderId;
-        enqueueForUser(senderId, () => sendCompleteSequence({ psid: senderId, firstName: profile.firstName, fullName: profile.fullName, eventCfg, pageToken: token, includeFirstMessage: false, cycleKey }));
+        const cycleKey = (targetEv.eventCycleId || targetEv.id || "ev") + ":" + senderId;
+        enqueueForUser(senderId, () => sendCompleteSequence({ psid: senderId, firstName: profile.firstName, fullName: profile.fullName, eventCfg: targetEv, pageToken: token, includeFirstMessage: false, cycleKey }));
         continue;
       }
       const bufKey = pageId + ":" + senderId;
