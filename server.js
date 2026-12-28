@@ -617,13 +617,12 @@ async function decideWithGemini({ cfg, eventCfg, text, alreadyInformed, firstNam
   }
 
   // 1. Numéro Mobile Money / comment payer / étapes de paiement uniquement (avec intention réelle de demande de numéro/paiement)
-  const isPaymentNumberQuestion = /(
-    (mila|mangataka|omeo|alefaso|avereno|donne|donnez|envoie|envoyer|quel|quelle|quels|quelles|aiza|iza|inona|ahoana|où|ou)\s+.{0,45}(numéro|numero|laharana|mobile\s*money|mvola|airtel|orange)
-    |
-    (numéro|numero|laharana|mobile\s*money)\s*.{0,35}(paiement|handefa\s*vola|handefasana\s*vola|mvola|airtel|orange|payer|transfert|\?)
-    |
-    (handefa\s*vola|handefasana\s*vola|envoyer\s*l'argent|comment\s*(on\s*)?pay|étapes?\s*(de\s*|pour\s*)?paiement|fomba\s*fandoavana)
-  )/ix.test(lower) && !/(efa\s*(nandefa|nalefa|vita|nandoa|nanao)|réservation|reservation|capture|référence|reference)/i.test(lower);
+const isPaymentNumberQuestion =
+    (/(?:mila|mangataka|omeo|alefaso|avereno|donne|donnez|envoie|envoyer|quel|quelle|quels|quelles|aiza|iza|inona|ahoana|où|ou)\s+.{0,45}(?:numéro|numero|laharana|mobile\s*money|mvola|airtel|orange)/i.test(lower) ||
+     /(?:numéro|numero|laharana|mobile\s*money)\s*.{0,35}(?:paiement|handefa\s*vola|handefasana\s*vola|mvola|airtel|orange|payer|transfert|\?)/i.test(lower) ||
+     /(?:handefa\s*vola|handefasana\s*vola|envoyer\s*l'argent|comment\s*(?:on\s*)?pay|étapes?\s*(?:de\s*|pour\s*)?paiement|fomba\s*fandoavana)/i.test(lower)) &&
+    !/(?:efa\s*(?:nandefa|nalefa|vita|nandoa|nanao)|réservation|reservation|capture|référence|reference)/i.test(lower);
+  
   if (isPaymentNumberQuestion) {
     const pdfText = String((eventCfg && eventCfg.pdfKnowledgeBase) || "");
     const numMatch = pdfText.match(/(?:034|032|033|038)[\s.-]?\d{2}[\s.-]?\d{3}[\s.-]?\d{2}/g);
