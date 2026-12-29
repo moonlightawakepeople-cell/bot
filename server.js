@@ -49,7 +49,7 @@ const FALLBACK_CONFIG = {
       "active": true,
       "id": "p_light_of_the_world",
       "name": "Light of the World",
-      "pageId": "",
+      "pageId": "113004677221592",
       "mobileMoney": "Orange Money : 032 57 822 43 / MVola : 034 29 920 62",
       "paymentHolder": "Famenontsoa Jessie",
       "paymentReference": "Challenge 21 Jours Anti-Procrastination"
@@ -307,6 +307,35 @@ function matchEventByKeywords(text, activeEvents) {
   return null;
 }
 
+function pinProgramPageIds(cfg) {
+  if (!cfg || typeof cfg !== "object") return cfg;
+  const pagesArr = Array.isArray(cfg.pages) ? cfg.pages : Object.values(cfg.pages || {});
+  const moonlightPage = pagesArr.find((p) => p && (String(p.pageId) === "824220444107635" || /transcendence/i.test(String(p.name || ""))));
+  const lowoPage = pagesArr.find((p) => p && (String(p.pageId) === "113004677221592" || /light of the world|lowo/i.test(String(p.name || ""))));
+  const moonlightTarget = (moonlightPage && moonlightPage.pageId) || "824220444107635";
+  const lowoTarget = (lowoPage && lowoPage.pageId) || "113004677221592";
+
+  if (lowoPage && !lowoPage.pageId) lowoPage.pageId = "113004677221592";
+  if (moonlightPage && !moonlightPage.pageId) moonlightPage.pageId = "824220444107635";
+
+  const progs = cfg.programs && typeof cfg.programs === "object" ? cfg.programs : {};
+  for (const [progId, prog] of Object.entries(progs)) {
+    if (!prog || typeof prog !== "object") continue;
+    const blob = [progId, prog.id, prog.name, prog.firstPrivateMessage, prog.mainInstruction, prog.pdfFileName].filter(Boolean).join(" ");
+    const isLowo = /lowo|light of the world|challenge 21|anti-procrastination|jessie|binôme|binome/i.test(blob);
+    const isMoonlight = /moneyfest|formatage identitaire|moonlight|tiavina|déblocage ara-bola/i.test(blob);
+    if (!prog.pageId || String(prog.pageId).trim() === "") {
+      if (isLowo) prog.pageId = lowoTarget;
+      else if (isMoonlight) prog.pageId = moonlightTarget;
+    } else if (String(prog.pageId) === "p_light_of_the_world") {
+      prog.pageId = lowoTarget;
+    } else if (String(prog.pageId) === "p_transcendence") {
+      prog.pageId = moonlightTarget;
+    }
+  }
+  return cfg;
+}
+
 async function getLiveConfig() {
   const now = Date.now();
   if (now - lastConfigFetchMs < 120000) return cachedConfig;
@@ -320,7 +349,8 @@ async function getLiveConfig() {
         const normalizedPages = Array.isArray(data.pages)
           ? data.pages.filter(Boolean)
           : (data.pages && typeof data.pages === "object" ? Object.values(data.pages).filter(Boolean) : FALLBACK_CONFIG.pages);
-        cachedConfig = { ...FALLBACK_CONFIG, ...data, pages: normalizedPages };
+        const mergedCfg = { ...FALLBACK_CONFIG, ...data, pages: normalizedPages };
+        cachedConfig = pinProgramPageIds(mergedCfg);
         lastConfigSyncIso = data.updatedAt || new Date().toISOString();
       }
     } catch (err) { console.warn("[RTDB Sync Warning]", err.message); }
