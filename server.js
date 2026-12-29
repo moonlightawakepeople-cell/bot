@@ -39,7 +39,20 @@ const FALLBACK_CONFIG = {
       "active": true,
       "id": "p_transcendence",
       "name": "Moonlight Transcendance",
-      "pageId": "824220444107635"
+      "pageId": "824220444107635",
+      "mobileMoney": "MVola : 038 32 172 61 / Airtel Money : 033 17 806 20 / Orange Money : 032 98 465 26",
+      "paymentHolder": "Valisoa Tiavina Léonard",
+      "paymentReference": "MONEYFEST"
+    },
+    {
+      "accessToken": "",
+      "active": true,
+      "id": "p_light_of_the_world",
+      "name": "Light of the World",
+      "pageId": "",
+      "mobileMoney": "Orange Money : 032 57 822 43 / MVola : 034 29 920 62",
+      "paymentHolder": "Famenontsoa Jessie",
+      "paymentReference": "Challenge 21 Jours Anti-Procrastination"
     }
   ],
   "activeProgramId": "ev_main",
@@ -100,6 +113,22 @@ const FALLBACK_CONFIG = {
       "pendingRegistrationReply": "D'accord, Aza adino ny mandefa capture na référence rehefa mandefa frais d'inscription ianao. Mirary soa.",
       "publicCommentReply": "Namasté  🙏✨ Misy informations nalefako message privé anao fa jereo vetivety ary e.",
       "quickReplyLabel": "Recevoir la suite ✨"
+    },
+    "prog_lowo_challenge": {
+      "id": "prog_lowo_challenge",
+      "pageId": "p_light_of_the_world",
+      "enabled": true,
+      "name": "Challenge 21 Jours Anti-Procrastination",
+      "keywords": ["CHALLENGE", "BINOME", "BINÔME", "LOWO"],
+      "mobileMoney": "Orange Money : 032 57 822 43 / MVola : 034 29 920 62",
+      "paymentHolder": "Famenontsoa Jessie",
+      "paymentReference": "Challenge 21 Jours Anti-Procrastination",
+      "eventCycleId": "prog_lowo_cycle_1",
+      "enablePublicCommentReply": true,
+      "publicCommentReply": "Miarahaba anao {prenom} ! Jereo ny MP-nao fa efa nalefako any ny antsipiriany momba ny Challenge 21 Jours. Mamiràta! A+ les LOWO.",
+      "firstPrivateMessage": "Miarahaba anao! Tongasoa eto amin'ny Light of the World (LOWO).\nChallenge 21 Jours: Anti-Procrastination - 2027 Ignition Edition (08-28 Janoary 2027, 100% en ligne ao anaty groupe privé).\nTarif Early Bird: 59 000 Ar (ho an'ny 10 voalohany, hatramin'ny 01/01/2027), ary 69 000 Ar ny Tarif Normal (manomboka ny 11e inscrit / 02/01/2027).\nPaiement: Orange Money 032 57 822 43 na MVola 034 29 920 62 (Anarana misoratra aminy: Famenontsoa Jessie). Rehefa vita ny paiement dia alefaso eto ny référence sy ny anaranao feno.",
+      "pendingRegistrationReply": "D'accord, rehefa vita ny paiement dia aza adino ny mandefa eto ny référence de transaction (na capture d'écran) sy ny anaranao feno. Mamiràta! A+ les LOWO.",
+      "blocks": []
     }
   },
   "eventConfig": {
@@ -606,7 +635,7 @@ function buildFallbackDirectAnswer(text, firstName, eventCfg) {
   return "Inona no tianao ho fantarina mikasika ny " + progName + " ?";
 }
 
-async function decideWithGemini({ cfg, eventCfg, text, alreadyInformed, firstName, historyText }) {
+async function decideWithGemini({ cfg, pageObj, eventCfg, text, alreadyInformed, firstName, historyText }) {
   const raw = String(text || "").trim();
   const lower = raw.toLowerCase();
   const cleanWords = lower.replace(/[^a-z0-9àâäéèêëîïôöùûüç_-]+/gi, " ").split(/\s+/).filter(Boolean);
@@ -629,14 +658,44 @@ async function decideWithGemini({ cfg, eventCfg, text, alreadyInformed, firstNam
      /(?:handefa\s*vola|handefasana\s*vola|envoyer\s*l'argent|comment\s*(?:on\s*)?pay|étapes?\s*(?:de\s*|pour\s*)?paiement|fomba\s*fandoavana)/i.test(lower)) &&
     !/(?:efa\s*(?:nandefa|nalefa|vita|nandoa|nanao)|réservation|reservation|capture|référence|reference)/i.test(lower);
   if (isPaymentNumberQuestion) {
+    const isLowoPage = Boolean(
+      (pageObj && /light of the world|lowo|p_light_of_the_world/i.test(String(pageObj.name || "") + " " + String(pageObj.id || ""))) ||
+      (eventCfg && /lowo|challenge 21 jours|binôme|binome/i.test(String(eventCfg.name || "") + " " + String(eventCfg.id || "")))
+    );
+    const lowoDefaults = {
+      nums: "Orange Money : 032 57 822 43 / MVola : 034 29 920 62",
+      holder: "Famenontsoa Jessie",
+      ref: "Challenge 21 Jours Anti-Procrastination"
+    };
+    const moonlightDefaults = {
+      nums: "MVola : 038 32 172 61 / Airtel Money : 033 17 806 20 / Orange Money : 032 98 465 26",
+      holder: "Valisoa Tiavina Léonard",
+      ref: "MONEYFEST"
+    };
+    const pageMm = (pageObj && (pageObj.mobileMoney || pageObj.paymentNumbers)) || "";
+    const evMm = (eventCfg && (eventCfg.mobileMoney || eventCfg.paymentNumbers)) || "";
     const pdfText = String((eventCfg && eventCfg.pdfKnowledgeBase) || "");
     const numMatch = pdfText.match(/(?:034|032|033|038)[\s.-]?\d{2}[\s.-]?\d{3}[\s.-]?\d{2}/g);
-    const numsLine = numMatch && numMatch.length
-      ? Array.from(new Set(numMatch)).join(" / ")
-      : "MVola : 038 32 172 61 / Airtel Money : 033 17 806 20 / Orange Money : 032 98 465 26";
+    const fallbackNums = numMatch && numMatch.length ? Array.from(new Set(numMatch)).join(" / ") : "";
+    const numsLine = String(pageMm || evMm || (isLowoPage ? lowoDefaults.nums : (fallbackNums || moonlightDefaults.nums))).trim();
+    const holder = String((pageObj && pageObj.paymentHolder) || (eventCfg && eventCfg.paymentHolder) || (isLowoPage ? lowoDefaults.holder : moonlightDefaults.holder)).trim();
+    const refLabel = String((pageObj && pageObj.paymentReference) || (eventCfg && eventCfg.paymentReference) || (isLowoPage ? lowoDefaults.ref : (eventCfg && eventCfg.name) || moonlightDefaults.ref)).trim();
+
+    if (!numsLine) {
+      return {
+        action: "ESCALATE_SILENT",
+        category: "À répondre",
+        badge: "💳 Numéro Mobile Money à configurer",
+        reply: ""
+      };
+    }
+
+    const parts = ["Numéros Mobile Money : " + numsLine];
+    if (holder) parts.push("Anarana misoratra aminy : " + holder);
+    if (refLabel) parts.push("Référence : " + refLabel);
     return {
       action: "ANSWER_DIRECT",
-      reply: "Numéros Mobile Money : " + numsLine + ". Anarana misoratra aminy : Valisoa Tiavina Léonard. Référence : MONEYFEST."
+      reply: parts.join(". ") + "."
     };
   }
 
@@ -688,7 +747,8 @@ async function evaluateAndRespond({ pageId, senderId, token, combinedText, hasAt
   }
   pausedSubscribers.delete(senderId);
   const historyText = await fetchConversationContext(pageId, senderId, token);
-  const decision = await decideWithGemini({ cfg, eventCfg, text: combinedText, alreadyInformed, firstName: profile.firstName, historyText });
+  const pageObj = (cfg.pages || []).find((p) => p.pageId === pageId) || null;
+  const decision = await decideWithGemini({ cfg, pageObj, eventCfg, text: combinedText, alreadyInformed, firstName: profile.firstName, historyText });
   if (decision.action === "SHORT_ACK_ONCE") {
     const prevCount = shortAckCounts.get(senderId) || 0;
     if (prevCount >= 1) {
