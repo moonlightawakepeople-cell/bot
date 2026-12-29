@@ -98,6 +98,7 @@ const FALLBACK_CONFIG = {
       "eventCycleId": "prog_moneyfest_cycle_1",
       "firstPrivateMessage": "Namasté 🙏\nMiarahaba anao ary Misaotra anao sahady nanao ny dingana voalohany hifandray amiko eto @MP momba ny MONEYFEST. \n\n🌃 2 soirées immersives pour calibrer ta Fréquence de Vibration sur l'Abondance 💰 💰 💰 \n\n🔴 Live Manifestation Matanjaka indrindra sy Fampianarana HAUT NIVEAU momba ny Vola sy Manifestation hiarahana farany @ity taona ity. \n\nFandaharam-potoana : \n\n🗓️ 23 Décembre 19h30 : Fianarana ÉNERGIE DE L'ARGENT, LOIS DE L'ABONDANCE, ary indrindra MANIFESTATION QUANTIQUE. \n\n🗓️ 24 Décembre 20h30 : Pratique guidée - SOIN VIBRATOIRE MULTIDIMENSIONNEL \nManifestation Spéciale VOLA sy ABONDANCE no atao eto.\n\n🔴 Voafetra ny toerana ! \n\nN.B : Raha mbola tsy naharaka ilay Atelier DÉBLOCAGE Ara-bola koa ianao dia mbola afaka mahazo accès miaraka @MONEYFEST. \n\nJereo ilay vidéo fohy sy sary alefako etsy ambany hahafantaranao ny dingana arahana",
       "id": "ev_main",
+      "pageId": "p_transcendence",
       "keywords": [
         "VOLA",
         "MONEY",
@@ -254,23 +255,13 @@ function resolveActiveEvent(cfg) {
 function resolveActiveEvents(cfg, pageId = "") {
   const progs = cfg.programs || {};
   const allList = Object.values(progs).filter((p) => p && typeof p === "object");
-  if (allList.length === 0) {
-    const fallback = cfg.eventConfig || {};
-    return fallback && fallback.name ? [fallback] : [];
-  }
-  const pageObj = (cfg.pages || []).find((p) => p.pageId === pageId);
-  const pageKeyIds = new Set([pageId, pageObj && pageObj.id].filter(Boolean));
-  const scoped = pageKeyIds.size
-    ? allList.filter((p) => p.pageId && pageKeyIds.has(p.pageId))
-    : allList;
-  const list = scoped.length > 0 ? scoped : allList.filter((p) => !p.pageId);
-  const candidateList = list.length > 0 ? list : allList;
-  const anyExplicit = candidateList.some((p) => typeof p.enabled === "boolean");
-  if (!anyExplicit) {
-    const act = resolveActiveEvent(cfg);
-    return act && act.id ? [act] : [candidateList[0]];
-  }
-  return candidateList.filter((p) => p.enabled !== false);
+  if (allList.length === 0) return [];
+  const pageObj = (cfg.pages || []).find((p) => String(p.pageId) === String(pageId));
+  const pageKeyIds = new Set([String(pageId || ""), String((pageObj && pageObj.id) || "")].filter(Boolean));
+  if (!pageKeyIds.size) return [];
+  const scoped = allList.filter((p) => p.pageId && pageKeyIds.has(String(p.pageId)));
+  if (scoped.length === 0) return [];
+  return scoped.filter((p) => p.enabled !== false);
 }
 
 function matchEventByKeywords(text, activeEvents) {
@@ -720,7 +711,8 @@ async function evaluateAndRespond({ pageId, senderId, token, combinedText, hasAt
   const activeEvents = resolveActiveEvents(cfg, pageId);
   if (!activeEvents.length) return "no_active_event";
   const matchedEv = matchEventByKeywords(combinedText, activeEvents);
-  const eventCfg = matchedEv || activeEvents[0] || resolveActiveEvent(cfg);
+  const eventCfg = matchedEv || activeEvents[0];
+  if (!eventCfg) return "no_matched_event";
   const profile = await getSubscriberProfile(senderId, token);
   const cycleKey = (eventCfg.eventCycleId || eventCfg.id || "ev") + ":" + senderId;
   const alreadyInformed = await getFirestoreProspectState(cycleKey);
@@ -845,9 +837,9 @@ app.post("/webhook/meta", async (req, res) => {
   for (const entry of req.body.entry || []) {
     const pageId = entry.id;
     const activeEvents = resolveActiveEvents(cfg, pageId);
-    const eventCfg = activeEvents[0] || resolveActiveEvent(cfg);
-    const pageObj = (cfg.pages || []).find((p) => p.pageId === pageId);
-    if (!pageObj || !pageObj.active || !pageObj.accessToken) continue;
+    const eventCfg = activeEvents[0] || null;
+    const pageObj = (cfg.pages || []).find((p) => String(p.pageId) === String(pageId));
+    if (!pageObj || !pageObj.active || !pageObj.accessToken || !eventCfg) continue;
     const token = pageObj.accessToken;
     for (const change of entry.changes || []) {
       if (change.field === "feed" && change.value && change.value.item === "comment" && change.value.verb === "add") {
