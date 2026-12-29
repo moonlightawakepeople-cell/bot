@@ -256,14 +256,19 @@ function resolveActiveEvents(cfg, pageId = "") {
   const progs = cfg.programs || {};
   const allList = Object.values(progs).filter((p) => p && typeof p === "object");
   if (allList.length === 0) return [];
-  const pageObj = (cfg.pages || []).find((p) => String(p.pageId) === String(pageId));
+  const pagesList = Array.isArray(cfg.pages) ? cfg.pages : [];
+  const pageObj = pagesList.find((p) => String(p.pageId) === String(pageId) || String(p.id) === String(pageId));
   const pageKeyIds = new Set([
     String(pageId || ""),
     String((pageObj && pageObj.id) || ""),
     String((pageObj && pageObj.pageId) || "")
   ].filter(Boolean));
   if (!pageKeyIds.size) return [];
-  const scoped = allList.filter((p) => p.pageId && pageKeyIds.has(String(p.pageId)));
+  let scoped = allList.filter((p) => p.pageId && pageKeyIds.has(String(p.pageId)));
+  // Fallback for legacy programs without pageId ONLY on Moonlight Transcendance (ev_main)
+  if (scoped.length === 0 && pageObj && /transcendence|824220444107635/i.test(String(pageObj.id) + " " + String(pageObj.pageId) + " " + String(pageObj.name))) {
+    scoped = allList.filter((p) => !p.pageId && !/lowo|challenge 21|binôme|binome/i.test(String(p.name || "") + " " + String(p.id || "")));
+  }
   if (scoped.length === 0) return [];
   return scoped.filter((p) => p.enabled !== false);
 }
@@ -288,7 +293,10 @@ async function getLiveConfig() {
       if (!res.ok) return cachedConfig;
       const data = await res.json();
       if (data && typeof data === "object") {
-        cachedConfig = { ...FALLBACK_CONFIG, ...data };
+        const normalizedPages = Array.isArray(data.pages)
+          ? data.pages.filter(Boolean)
+          : (data.pages && typeof data.pages === "object" ? Object.values(data.pages).filter(Boolean) : FALLBACK_CONFIG.pages);
+        cachedConfig = { ...FALLBACK_CONFIG, ...data, pages: normalizedPages };
         lastConfigSyncIso = data.updatedAt || new Date().toISOString();
       }
     } catch (err) { console.warn("[RTDB Sync Warning]", err.message); }
@@ -842,7 +850,8 @@ app.post("/webhook/meta", async (req, res) => {
     const pageId = entry.id;
     const activeEvents = resolveActiveEvents(cfg, pageId);
     const eventCfg = activeEvents[0] || null;
-    const pageObj = (cfg.pages || []).find((p) => String(p.pageId) === String(pageId));
+    const pagesArr = Array.isArray(cfg.pages) ? cfg.pages : Object.values(cfg.pages || {});
+    const pageObj = pagesArr.find((p) => p && (String(p.pageId) === String(pageId) || String(p.id) === String(pageId)));
     console.log("[Webhook]", {
       pageId,
       pageFound: Boolean(pageObj),
