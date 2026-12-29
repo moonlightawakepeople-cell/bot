@@ -252,12 +252,36 @@ function resolveActiveEvent(cfg) {
   return cfg.eventConfig || {};
 }
 
+function isProgramMatchingPage(prog, pageObj, pageId) {
+  if (!prog || typeof prog !== "object") return false;
+  const pageKeyIds = new Set([
+    String(pageId || ""),
+    String((pageObj && pageObj.id) || ""),
+    String((pageObj && pageObj.pageId) || "")
+  ].filter(Boolean));
+  if (prog.pageId && pageKeyIds.has(String(prog.pageId))) return true;
+  return false;
+}
+
+function isForeignEventKeywordMatch(cfg, pageObj, pageId, text) {
+  const progs = cfg.programs || {};
+  const allList = Object.values(progs).filter((p) => p && typeof p === "object");
+  for (const p of allList) {
+    if (isProgramMatchingPage(p, pageObj, pageId)) continue;
+    const kws = (p.keywords || []).map((k) => String(k).trim()).filter(Boolean);
+    if (kws.length && analyzeKeywordIntent(text, kws).matchedKeyword) {
+      return p;
+    }
+  }
+  return null;
+}
+
 function resolveActiveEvents(cfg, pageId = "") {
   const progs = cfg.programs || {};
   const allList = Object.values(progs).filter((p) => p && typeof p === "object");
   if (allList.length === 0) return [];
-  const pagesList = Array.isArray(cfg.pages) ? cfg.pages : [];
-  const pageObj = pagesList.find((p) => String(p.pageId) === String(pageId) || String(p.id) === String(pageId));
+  const pagesList = Array.isArray(cfg.pages) ? cfg.pages : Object.values(cfg.pages || {});
+  const pageObj = pagesList.find((p) => p && (String(p.pageId) === String(pageId) || String(p.id) === String(pageId)));
   const pageKeyIds = new Set([
     String(pageId || ""),
     String((pageObj && pageObj.id) || ""),
@@ -267,7 +291,7 @@ function resolveActiveEvents(cfg, pageId = "") {
   let scoped = allList.filter((p) => p.pageId && pageKeyIds.has(String(p.pageId)));
   // Fallback for legacy programs without pageId ONLY on Moonlight Transcendance (ev_main)
   if (scoped.length === 0 && pageObj && /transcendence|824220444107635/i.test(String(pageObj.id) + " " + String(pageObj.pageId) + " " + String(pageObj.name))) {
-    scoped = allList.filter((p) => !p.pageId && !/lowo|challenge 21|binôme|binome/i.test(String(p.name || "") + " " + String(p.id || "")));
+    scoped = allList.filter((p) => !p.pageId && !/lowo|challenge 21|binôme|binome|procrastination/i.test(String(p.name || "") + " " + String(p.id || "")));
   }
   if (scoped.length === 0) return [];
   return scoped.filter((p) => p.enabled !== false);
@@ -704,7 +728,7 @@ async function decideWithGemini({ cfg, pageObj, eventCfg, text, alreadyInformed,
   // 2. Mots-clés (seuls ou courts) et demandes d'infos -> toujours envoyer la séquence complète (sans obliger à créer un nouvel Event)
   const kwInfo = analyzeKeywordIntent(raw, baseKeywords);
   const isKeywordTrigger = kwInfo.matchedKeyword && cleanWords.length <= 4;
-  const wantsInfo = /(info\s*complet|mba\s*omeo\s*info|liana\s*@?moneyfest|voafafa|avereno alefa|averinao alefa|alefa indray|aleo averina|tsy hitako|antsipiriany\s*feno|mba\s*ampahafantaro)/i.test(lower);
+  const wantsInfo = /(info\s*complet|mba\s*omeo\s*info|voafafa|avereno alefa|averinao alefa|alefa indray|aleo averina|tsy hitako|antsipiriany\s*feno|mba\s*ampahafantaro)/i.test(lower);
   if (isKeywordTrigger || wantsInfo) {
     return { action: "SEND_SEQUENCE", forceResend: true };
   }
@@ -720,12 +744,32 @@ async function decideWithGemini({ cfg, pageObj, eventCfg, text, alreadyInformed,
 async function evaluateAndRespond({ pageId, senderId, token, combinedText, hasAttachments }) {
   const cfg = await getLiveConfig();
   if (cfg.botEnabled === false) return "disabled";
+  const pagesArr = Array.isArray(cfg.pages) ? cfg.pages : Object.values(cfg.pages || {});
+  const pageObj = pagesArr.find((p) => p && (String(p.pageId) === String(pageId) || String(p.id) === String(pageId))) || null;
   const activeEvents = resolveActiveEvents(cfg, pageId);
-  if (!activeEvents.length) return "no_active_event";
   const matchedEv = matchEventByKeywords(combinedText, activeEvents);
+  const foreignMatch = !matchedEv ? isForeignEventKeywordMatch(cfg, pageObj, pageId, combinedText) : null;
+  const profile = await getSubscriberProfile(senderId, token);
+
+  // Strict cross-page isolation: if the keyword belongs to ANOTHER page's event, block reply and send to "À répondre"
+  if (foreignMatch) {
+    console.log("[Cross-Page BLOCK]", { pageId, pageName: pageObj && pageObj.name, foreignEvent: foreignMatch.name, text: combinedText });
+    pausedSubscribers.add(senderId);
+    await pushUrgentToFirestore({
+      psid: senderId,
+      subscriberName: profile.fullName,
+      category: "À répondre",
+      badge: "🚫 Mot-clé d'une autre page (" + (foreignMatch.name || "Autre page") + ")",
+      messagePreview: combinedText || "[Message bloqué — autre page]",
+      reference: "Intervention humaine",
+      time: getMadagascarTimeStr()
+    });
+    return "blocked_foreign_page";
+  }
+
+  if (!activeEvents.length) return "no_active_event";
   const eventCfg = matchedEv || activeEvents[0];
   if (!eventCfg) return "no_matched_event";
-  const profile = await getSubscriberProfile(senderId, token);
   const cycleKey = (eventCfg.eventCycleId || eventCfg.id || "ev") + ":" + senderId;
   const alreadyInformed = await getFirestoreProspectState(cycleKey);
   pushLocalHistory(senderId, "user", combinedText || "[Pièce jointe]");
@@ -750,7 +794,6 @@ async function evaluateAndRespond({ pageId, senderId, token, combinedText, hasAt
   }
   pausedSubscribers.delete(senderId);
   const historyText = await fetchConversationContext(pageId, senderId, token);
-  const pageObj = (cfg.pages || []).find((p) => p.pageId === pageId) || null;
   const decision = await decideWithGemini({ cfg, pageObj, eventCfg, text: combinedText, alreadyInformed, firstName: profile.firstName, historyText });
   if (decision.action === "SHORT_ACK_ONCE") {
     const prevCount = shortAckCounts.get(senderId) || 0;
