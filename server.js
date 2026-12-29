@@ -257,7 +257,11 @@ function resolveActiveEvents(cfg, pageId = "") {
   const allList = Object.values(progs).filter((p) => p && typeof p === "object");
   if (allList.length === 0) return [];
   const pageObj = (cfg.pages || []).find((p) => String(p.pageId) === String(pageId));
-  const pageKeyIds = new Set([String(pageId || ""), String((pageObj && pageObj.id) || "")].filter(Boolean));
+  const pageKeyIds = new Set([
+    String(pageId || ""),
+    String((pageObj && pageObj.id) || ""),
+    String((pageObj && pageObj.pageId) || "")
+  ].filter(Boolean));
   if (!pageKeyIds.size) return [];
   const scoped = allList.filter((p) => p.pageId && pageKeyIds.has(String(p.pageId)));
   if (scoped.length === 0) return [];
@@ -839,7 +843,18 @@ app.post("/webhook/meta", async (req, res) => {
     const activeEvents = resolveActiveEvents(cfg, pageId);
     const eventCfg = activeEvents[0] || null;
     const pageObj = (cfg.pages || []).find((p) => String(p.pageId) === String(pageId));
-    if (!pageObj || !pageObj.active || !pageObj.accessToken || !eventCfg) continue;
+    console.log("[Webhook]", {
+      pageId,
+      pageFound: Boolean(pageObj),
+      pageActive: Boolean(pageObj && pageObj.active),
+      hasToken: Boolean(pageObj && pageObj.accessToken),
+      activeEventsCount: activeEvents.length,
+      firstEvent: eventCfg ? eventCfg.name : null
+    });
+    if (!pageObj || !pageObj.active || !pageObj.accessToken || !eventCfg) {
+      console.log("[Webhook SKIP]", { pageId, reason: !pageObj ? "page_not_found" : (!pageObj.active ? "page_inactive" : (!pageObj.accessToken ? "missing_token" : "no_active_event")) });
+      continue;
+    }
     const token = pageObj.accessToken;
     for (const change of entry.changes || []) {
       if (change.field === "feed" && change.value && change.value.item === "comment" && change.value.verb === "add") {
