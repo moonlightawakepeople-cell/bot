@@ -222,20 +222,26 @@ function resolveActiveEvent(cfg) {
   return cfg.eventConfig || {};
 }
 
-function resolveActiveEvents(cfg) {
+function resolveActiveEvents(cfg, pageId = "") {
   const progs = cfg.programs || {};
-  const list = Object.values(progs).filter((p) => p && typeof p === "object");
-  if (list.length === 0) {
+  const allList = Object.values(progs).filter((p) => p && typeof p === "object");
+  if (allList.length === 0) {
     const fallback = cfg.eventConfig || {};
     return fallback && fallback.name ? [fallback] : [];
   }
-  // If no program explicitly defines `enabled`, fall back to the activeProgramId
-  const anyExplicit = list.some((p) => typeof p.enabled === "boolean");
+  const pageObj = (cfg.pages || []).find((p) => p.pageId === pageId);
+  const pageKeyIds = new Set([pageId, pageObj && pageObj.id].filter(Boolean));
+  const scoped = pageKeyIds.size
+    ? allList.filter((p) => p.pageId && pageKeyIds.has(p.pageId))
+    : allList;
+  const list = scoped.length > 0 ? scoped : allList.filter((p) => !p.pageId);
+  const candidateList = list.length > 0 ? list : allList;
+  const anyExplicit = candidateList.some((p) => typeof p.enabled === "boolean");
   if (!anyExplicit) {
     const act = resolveActiveEvent(cfg);
-    return act && act.id ? [act] : [list[0]];
+    return act && act.id ? [act] : [candidateList[0]];
   }
-  return list.filter((p) => p.enabled !== false);
+  return candidateList.filter((p) => p.enabled !== false);
 }
 
 function matchEventByKeywords(text, activeEvents) {
@@ -617,12 +623,11 @@ async function decideWithGemini({ cfg, eventCfg, text, alreadyInformed, firstNam
   }
 
   // 1. Numéro Mobile Money / comment payer / étapes de paiement uniquement (avec intention réelle de demande de numéro/paiement)
-const isPaymentNumberQuestion =
+  const isPaymentNumberQuestion =
     (/(?:mila|mangataka|omeo|alefaso|avereno|donne|donnez|envoie|envoyer|quel|quelle|quels|quelles|aiza|iza|inona|ahoana|où|ou)\s+.{0,45}(?:numéro|numero|laharana|mobile\s*money|mvola|airtel|orange)/i.test(lower) ||
      /(?:numéro|numero|laharana|mobile\s*money)\s*.{0,35}(?:paiement|handefa\s*vola|handefasana\s*vola|mvola|airtel|orange|payer|transfert|\?)/i.test(lower) ||
      /(?:handefa\s*vola|handefasana\s*vola|envoyer\s*l'argent|comment\s*(?:on\s*)?pay|étapes?\s*(?:de\s*|pour\s*)?paiement|fomba\s*fandoavana)/i.test(lower)) &&
     !/(?:efa\s*(?:nandefa|nalefa|vita|nandoa|nanao)|réservation|reservation|capture|référence|reference)/i.test(lower);
-  
   if (isPaymentNumberQuestion) {
     const pdfText = String((eventCfg && eventCfg.pdfKnowledgeBase) || "");
     const numMatch = pdfText.match(/(?:034|032|033|038)[\s.-]?\d{2}[\s.-]?\d{3}[\s.-]?\d{2}/g);
@@ -654,10 +659,10 @@ const isPaymentNumberQuestion =
 async function evaluateAndRespond({ pageId, senderId, token, combinedText, hasAttachments }) {
   const cfg = await getLiveConfig();
   if (cfg.botEnabled === false) return "disabled";
-  const activeEvents = resolveActiveEvents(cfg);
+  const activeEvents = resolveActiveEvents(cfg, pageId);
   if (!activeEvents.length) return "no_active_event";
   const matchedEv = matchEventByKeywords(combinedText, activeEvents);
-  const eventCfg = matchedEv || resolveActiveEvent(cfg);
+  const eventCfg = matchedEv || activeEvents[0] || resolveActiveEvent(cfg);
   const profile = await getSubscriberProfile(senderId, token);
   const cycleKey = (eventCfg.eventCycleId || eventCfg.id || "ev") + ":" + senderId;
   const alreadyInformed = await getFirestoreProspectState(cycleKey);
@@ -778,7 +783,7 @@ app.post("/webhook/meta", async (req, res) => {
   res.status(200).send("EVENT_RECEIVED");
   const cfg = await getLiveConfig();
   if (cfg.botEnabled === false) return;
-  const activeEvents = resolveActiveEvents(cfg);
+  const activeEvents = resolveActiveEvents(cfg, entry.id);
   const eventCfg = activeEvents[0] || resolveActiveEvent(cfg);
   for (const entry of req.body.entry || []) {
     const pageId = entry.id;
