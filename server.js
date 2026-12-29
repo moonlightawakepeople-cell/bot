@@ -783,10 +783,10 @@ app.post("/webhook/meta", async (req, res) => {
   res.status(200).send("EVENT_RECEIVED");
   const cfg = await getLiveConfig();
   if (cfg.botEnabled === false) return;
-  const activeEvents = resolveActiveEvents(cfg, entry.id);
-  const eventCfg = activeEvents[0] || resolveActiveEvent(cfg);
   for (const entry of req.body.entry || []) {
     const pageId = entry.id;
+    const activeEvents = resolveActiveEvents(cfg, pageId);
+    const eventCfg = activeEvents[0] || resolveActiveEvent(cfg);
     const pageObj = (cfg.pages || []).find((p) => p.pageId === pageId);
     if (!pageObj || !pageObj.active || !pageObj.accessToken) continue;
     const token = pageObj.accessToken;
