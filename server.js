@@ -692,7 +692,6 @@ async function decideWithGemini({ cfg, pageObj, eventCfg, text, alreadyInformed,
 
     const parts = ["Numéros Mobile Money : " + numsLine];
     if (holder) parts.push("Anarana misoratra aminy : " + holder);
-    if (refLabel) parts.push("Référence : " + refLabel);
     return {
       action: "ANSWER_DIRECT",
       reply: parts.join(". ") + "."
